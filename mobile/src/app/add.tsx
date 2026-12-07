@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
@@ -49,6 +49,15 @@ export default function AddApplication() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Stack.Screen
+        options={{
+          headerLeft: () => (
+            <Pressable onPress={() => router.back()} hitSlop={10}>
+              <Text style={styles.cancel}>Cancel</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Field label="Company *" value={company} onChangeText={setCompany} placeholder="Nova Yazılım" />
         <Field label="Position *" value={position} onChangeText={setPosition} placeholder="Software Intern" />
@@ -99,4 +108,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   label: { fontSize: 13, fontWeight: '600', color: colors.muted },
   error: { color: colors.danger },
+  cancel: { color: colors.primary, fontSize: 16, fontWeight: '600' },
 });
