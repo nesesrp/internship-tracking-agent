@@ -11,7 +11,9 @@ class Settings(BaseSettings):
 
     # AI agent (Gemini). Without a key the app still works; only the assistant is disabled.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    # tried in order when the main model is overloaded (503) or unavailable
+    gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.8-flash"
     llm_timeout_seconds: int = 30
 
 

@@ -63,3 +63,20 @@ def test_generate_json_uses_schema(monkeypatch):
     schema = {"type": "object", "properties": {"a": {"type": "integer"}}}
     assert provider.generate_json("sys", "prompt", schema) == {"a": 1}
     assert seen == {"mime": "application/json", "schema": schema}
+
+
+def test_falls_back_when_model_overloaded(monkeypatch):
+    from google.genai import errors
+
+    provider = GeminiProvider(api_key="test-key", model="busy-model", fallbacks=["backup-model"])
+    tried = []
+
+    def fake_generate(*, model, contents, config):
+        tried.append(model)
+        if model == "busy-model":
+            raise errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+        return _response(types.Part.from_text(text="hello"))
+
+    monkeypatch.setattr(provider._client.models, "generate_content", fake_generate)
+    assert provider.run("sys", [ChatTurn("user", "hi")], [], lambda n, a: {}) == "hello"
+    assert tried == ["busy-model", "backup-model"]

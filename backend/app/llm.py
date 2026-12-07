@@ -51,7 +51,9 @@ class LLMProvider(Protocol):
 class GeminiProvider:
     MAX_TOOL_ROUNDS = 6
 
-    def __init__(self, api_key: str, model: str, timeout_seconds: int = 30):
+    RETRYABLE = {500, 503, 504}
+
+    def __init__(self, api_key: str, model: str, timeout_seconds: int = 30, fallbacks: list[str] | None = None):
         from google import genai
         from google.genai import types
 
@@ -59,7 +61,22 @@ class GeminiProvider:
         self._client = genai.Client(
             api_key=api_key, http_options=types.HttpOptions(timeout=timeout_seconds * 1000)
         )
-        self._model = model
+        self._models = [model] + [m for m in (fallbacks or []) if m and m != model]
+
+    def _generate(self, contents, config):
+        """Call the first model that answers; move on when one is overloaded."""
+        from google.genai import errors
+
+        last_error: Exception | None = None
+        for model in self._models:
+            try:
+                return self._client.models.generate_content(model=model, contents=contents, config=config)
+            except errors.APIError as e:
+                if getattr(e, "code", None) not in self.RETRYABLE:
+                    raise
+                logger.warning("Model %s unavailable (%s), trying the next one", model, e.code)
+                last_error = e
+        raise last_error  # type: ignore[misc]
 
     def run(self, system, history, tools, execute_tool) -> str:
         from google.genai import errors
@@ -90,9 +107,7 @@ class GeminiProvider:
 
         try:
             for _ in range(self.MAX_TOOL_ROUNDS):
-                response = self._client.models.generate_content(
-                    model=self._model, contents=contents, config=config
-                )
+                response = self._generate(contents, config)
                 calls = response.function_calls
                 if not calls:
                     return (response.text or "").strip()
@@ -134,9 +149,7 @@ class GeminiProvider:
             response_json_schema=schema,
         )
         try:
-            response = self._client.models.generate_content(
-                model=self._model, contents=prompt, config=config
-            )
+            response = self._generate(prompt, config)
             return json.loads(response.text or "")
         except errors.APIError as e:
             logger.warning("Gemini API error: %s", e)
@@ -154,4 +167,9 @@ def get_llm() -> LLMProvider:
     """FastAPI dependency. Tests override it with a fake provider."""
     if not settings.gemini_api_key:
         raise LLMUnavailable("The AI assistant is not configured (GEMINI_API_KEY is missing).")
-    return GeminiProvider(settings.gemini_api_key, settings.gemini_model, settings.llm_timeout_seconds)
+    return GeminiProvider(
+        settings.gemini_api_key,
+        settings.gemini_model,
+        settings.llm_timeout_seconds,
+        fallbacks=[m.strip() for m in settings.gemini_fallback_models.split(",")],
+    )
