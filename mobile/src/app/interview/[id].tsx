@@ -11,10 +11,11 @@ import type { Application, InterviewPrep, InterviewQuestion, QuestionCategory } 
 const CATEGORY: Record<QuestionCategory, { label: string; icon: string }> = {
   technical: { label: 'Technical', icon: '💻' },
   behavioral: { label: 'Behavioral', icon: '🤝' },
+  cv: { label: 'About your CV', icon: '📄' },
   role: { label: 'Role & motivation', icon: '🎯' },
   company: { label: 'Company', icon: '🏢' },
 };
-const ORDER: QuestionCategory[] = ['technical', 'behavioral', 'role', 'company'];
+const ORDER: QuestionCategory[] = ['technical', 'behavioral', 'cv', 'role', 'company'];
 
 export default function InterviewPrepScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

@@ -113,6 +113,18 @@ export default function ApplicationDetail() {
         <Text style={styles.prepArrow}>›</Text>
       </Pressable>
 
+      <Pressable
+        onPress={() => router.push(`/cv-match/${app.id}`)}
+        style={({ pressed }) => [styles.prep, pressed && { opacity: 0.85 }]}
+      >
+        <Text style={styles.prepIcon}>📄</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.prepTitle}>CV for this posting</Text>
+          <Text style={styles.prepText}>Match score, missing skills and a tailored CV you can share as PDF</Text>
+        </View>
+        <Text style={styles.prepArrow}>›</Text>
+      </Pressable>
+
       <Section title="Move to stage">
         <StagePicker value={app.stage} onChange={moveTo} disabled={busy} />
         {error && <Text style={styles.error}>{error}</Text>}

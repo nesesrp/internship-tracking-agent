@@ -7,7 +7,7 @@ from app.models import Application
 
 Language = Literal["tr", "en"]
 
-CATEGORIES = ["technical", "behavioral", "role", "company"]
+CATEGORIES = ["technical", "behavioral", "cv", "role", "company"]
 
 SCHEMA = {
     "type": "object",
@@ -52,7 +52,7 @@ STAR method for behavioral questions, mention a course or personal project)."""
 LANGUAGE_NAME = {"tr": "Turkish", "en": "English"}
 
 
-def build_prompt(app: Application, language: Language) -> str:
+def build_prompt(app: Application, language: Language, cv_text: str | None = None) -> str:
     posting = (app.description or "").strip()
     lines = [
         f"Company: {app.company}",
@@ -66,9 +66,17 @@ def build_prompt(app: Application, language: Language) -> str:
         lines.append(
             "There is no posting text. Use only the position title and keep questions typical for this role."
         )
+    if cv_text:
+        lines.append(f'Candidate CV:\n"""\n{cv_text[:8000]}\n"""')
+        mix = (
+            "Give 12 questions: 4 technical, 3 behavioral, 2 about the candidate's CV (category 'cv': ask "
+            "about specific projects/experience in the CV or gaps against the posting), 2 about the "
+            "role/motivation, 1 about the company."
+        )
+    else:
+        mix = "Give 10 questions: 4 technical, 3 behavioral, 2 about the role/motivation, 1 about the company."
     lines.append(
-        f"\nWrite everything in {LANGUAGE_NAME[language]}, even if the posting is in another language. "
-        "Give 10 questions: 4 technical, 3 behavioral, 2 about the role/motivation, 1 about the company."
+        f"\nWrite everything in {LANGUAGE_NAME[language]}, even if the posting is in another language. {mix}"
     )
     return "\n".join(lines)
 
@@ -91,5 +99,7 @@ def _clean(data: dict) -> dict:
     }
 
 
-def generate_interview_questions(llm: LLMProvider, app: Application, language: Language) -> dict:
-    return _clean(llm.generate_json(SYSTEM, build_prompt(app, language), SCHEMA))
+def generate_interview_questions(
+    llm: LLMProvider, app: Application, language: Language, cv_text: str | None = None
+) -> dict:
+    return _clean(llm.generate_json(SYSTEM, build_prompt(app, language, cv_text), SCHEMA))

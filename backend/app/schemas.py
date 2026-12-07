@@ -118,7 +118,7 @@ class InterviewPrepRequest(BaseModel):
 
 
 class InterviewQuestion(BaseModel):
-    category: Literal["technical", "behavioral", "role", "company"]
+    category: Literal["technical", "behavioral", "cv", "role", "company"]
     question: str
     why: str
     tip: str
@@ -136,4 +136,80 @@ class InterviewPrepOut(InterviewPrepContent):
     application_id: int
     language: str
     based_on_posting: bool
+    created_at: datetime
+
+
+# ---------- CV ----------
+class CvTextIn(BaseModel):
+    text: str = Field(min_length=50, max_length=20000)
+
+
+class CvOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    filename: str | None
+    text: str
+    updated_at: datetime
+
+
+class LanguageRequest(BaseModel):
+    language: Literal["tr", "en"] = "tr"
+
+
+class Requirement(BaseModel):
+    skill: str
+    importance: Literal["required", "nice_to_have"]
+    in_cv: bool
+    evidence: str
+    how_to_close: str
+
+
+class CvMatchOut(BaseModel):
+    id: int
+    application_id: int
+    score: int
+    summary: str
+    requirements: list[Requirement]
+    strengths: list[str]
+    created_at: datetime
+
+
+class CvExperience(BaseModel):
+    title: str
+    organization: str
+    period: str
+    bullets: list[str]
+
+
+class CvProject(BaseModel):
+    name: str
+    bullets: list[str]
+
+
+class CvEducation(BaseModel):
+    school: str
+    degree: str
+    period: str
+
+
+class CvChange(BaseModel):
+    change: str
+    reason: str
+
+
+class TailoredCvOut(BaseModel):
+    id: int
+    application_id: int
+    language: str
+    name: str
+    contact: str
+    headline: str
+    summary: str
+    skills: list[str]
+    experience: list[CvExperience]
+    projects: list[CvProject]
+    education: list[CvEducation]
+    other: list[str]
+    changes: list[CvChange]
+    warnings: list[str]
     created_at: datetime

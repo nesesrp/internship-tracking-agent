@@ -8,6 +8,9 @@ import type {
   Board,
   ChatMessage,
   ChatResponse,
+  Cv,
+  CvMatch,
+  TailoredCv,
   InterviewPrep,
   Stage,
   Suggestion,
@@ -71,6 +74,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+/** Turns a 404 into null (for "not created yet" resources). */
+async function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 export const api = {
   register: (email: string, password: string, full_name?: string) =>
     request<User>('/auth/register', {
@@ -110,17 +123,41 @@ export const api = {
   chat: (messages: ChatMessage[]) =>
     request<ChatResponse>('/agent/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
 
-  interviewPrep: async (appId: number): Promise<InterviewPrep | null> => {
-    try {
-      return await request<InterviewPrep>(`/applications/${appId}/interview-prep`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) return null;
-      throw e;
-    }
-  },
+  interviewPrep: (appId: number) => orNull(request<InterviewPrep>(`/applications/${appId}/interview-prep`)),
 
   generateInterviewPrep: (appId: number, language: 'tr' | 'en') =>
     request<InterviewPrep>(`/applications/${appId}/interview-prep`, {
+      method: 'POST',
+      body: JSON.stringify({ language }),
+    }),
+
+  // ----- CV -----
+  getCv: () => orNull(request<Cv>('/profile/cv')),
+
+  saveCvText: (text: string) =>
+    request<Cv>('/profile/cv', { method: 'PUT', body: JSON.stringify({ text }) }),
+
+  /** `file` is a web File, or {uri, name, type} on iOS / Android. */
+  uploadCv: (file: File | { uri: string; name: string; type: string }) => {
+    const form = new FormData();
+    form.append('file', file as unknown as Blob);
+    return request<Cv>('/profile/cv/upload', { method: 'POST', body: form });
+  },
+
+  deleteCv: () => request<void>('/profile/cv', { method: 'DELETE' }),
+
+  cvMatch: (appId: number) => orNull(request<CvMatch>(`/applications/${appId}/cv-match`)),
+
+  createCvMatch: (appId: number, language: 'tr' | 'en') =>
+    request<CvMatch>(`/applications/${appId}/cv-match`, {
+      method: 'POST',
+      body: JSON.stringify({ language }),
+    }),
+
+  tailoredCv: (appId: number) => orNull(request<TailoredCv>(`/applications/${appId}/tailored-cv`)),
+
+  createTailoredCv: (appId: number, language: 'tr' | 'en') =>
+    request<TailoredCv>(`/applications/${appId}/tailored-cv`, {
       method: 'POST',
       body: JSON.stringify({ language }),
     }),

@@ -81,6 +81,8 @@ class Application(Base):
         order_by="ApplicationEvent.created_at",
     )
     interview_preps: Mapped[list["InterviewPrep"]] = relationship(cascade="all, delete-orphan")
+    cv_matches: Mapped[list["CvMatch"]] = relationship(cascade="all, delete-orphan")
+    tailored_cvs: Mapped[list["TailoredCv"]] = relationship(cascade="all, delete-orphan")
 
 
 class ApplicationEvent(Base):
@@ -130,5 +132,47 @@ class InterviewPrep(Base):
     )
     language: Mapped[str] = mapped_column(String(5))
     based_on_posting: Mapped[bool] = mapped_column(default=True)
+    content: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Resume(Base):
+    """The user's current CV as plain text (extracted from PDF or pasted)."""
+
+    __tablename__ = "resumes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    filename: Mapped[str | None] = mapped_column(String(255))
+    text: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class CvMatch(Base):
+    """CV vs. job posting comparison. The AI judges each requirement; the score is computed in code."""
+
+    __tablename__ = "cv_matches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), index=True
+    )
+    score: Mapped[int]
+    content: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TailoredCv(Base):
+    """A CV rewritten for one posting. Only reorganises what is already in the user's CV."""
+
+    __tablename__ = "tailored_cvs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), index=True
+    )
+    language: Mapped[str] = mapped_column(String(5))
     content: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -62,7 +62,7 @@ export interface ChatResponse {
   suggestions: Suggestion[];
 }
 
-export type QuestionCategory = 'technical' | 'behavioral' | 'role' | 'company';
+export type QuestionCategory = 'technical' | 'behavioral' | 'cv' | 'role' | 'company';
 
 export interface InterviewQuestion {
   category: QuestionCategory;
@@ -80,5 +80,47 @@ export interface InterviewPrep {
   focus_topics: string[];
   questions: InterviewQuestion[];
   questions_to_ask: string[];
+  created_at: string;
+}
+
+export interface Cv {
+  filename: string | null;
+  text: string;
+  updated_at: string;
+}
+
+export interface Requirement {
+  skill: string;
+  importance: 'required' | 'nice_to_have';
+  in_cv: boolean;
+  evidence: string;
+  how_to_close: string;
+}
+
+export interface CvMatch {
+  id: number;
+  application_id: number;
+  score: number;
+  summary: string;
+  requirements: Requirement[];
+  strengths: string[];
+  created_at: string;
+}
+
+export interface TailoredCv {
+  id: number;
+  application_id: number;
+  language: 'tr' | 'en';
+  name: string;
+  contact: string;
+  headline: string;
+  summary: string;
+  skills: string[];
+  experience: { title: string; organization: string; period: string; bullets: string[] }[];
+  projects: { name: string; bullets: string[] }[];
+  education: { school: string; degree: string; period: string }[];
+  other: string[];
+  changes: { change: string; reason: string }[];
+  warnings: string[];
   created_at: string;
 }

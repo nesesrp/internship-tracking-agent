@@ -6,7 +6,7 @@ from app.agent.interview import generate_interview_questions
 from app.database import get_db
 from app.deps import get_current_user
 from app.llm import LLMProvider, LLMUnavailable, get_llm
-from app.models import Application, InterviewPrep, User
+from app.models import Application, InterviewPrep, Resume, User
 from app.schemas import InterviewPrepOut, InterviewPrepRequest
 
 router = APIRouter(prefix="/applications/{app_id}/interview-prep", tags=["interview prep"])
@@ -53,7 +53,8 @@ def create_prep(
 ):
     """Generate interview questions from the job posting (AI) and save them."""
     application = _owned(app_id, user, db)
-    content = generate_interview_questions(llm, application, data.language)
+    resume = db.scalar(select(Resume).where(Resume.user_id == user.id))
+    content = generate_interview_questions(llm, application, data.language, resume.text if resume else None)
     if not content["questions"]:
         raise LLMUnavailable("The AI could not produce questions. Please try again.")
     prep = InterviewPrep(

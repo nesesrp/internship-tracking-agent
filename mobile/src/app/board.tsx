@@ -54,6 +54,11 @@ export default function BoardScreen() {
     <View style={styles.container}>
       <Stack.Screen
         options={{
+          headerLeft: () => (
+            <Pressable onPress={() => router.push('/cv')} hitSlop={10}>
+              <Text style={styles.headerLink}>📄 My CV</Text>
+            </Pressable>
+          ),
           headerRight: () => (
             <Pressable
               onPress={async () => {
