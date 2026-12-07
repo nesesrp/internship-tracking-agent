@@ -39,3 +39,25 @@ export interface AppEvent {
 }
 
 export type Board = Record<Stage, Application[]>;
+
+export interface Suggestion {
+  id: number;
+  kind: 'create' | 'update';
+  status: 'pending' | 'approved' | 'rejected';
+  application_id: number | null;
+  company: string | null;
+  payload: Record<string, unknown>;
+  reason: string | null;
+  summary: string;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatResponse {
+  reply: string;
+  suggestions: Suggestion[];
+}

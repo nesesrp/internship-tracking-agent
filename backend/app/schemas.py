@@ -1,8 +1,9 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.models import EventType, Stage
+from app.models import EventType, Stage, SuggestionKind, SuggestionStatus
 
 
 # ---------- auth ----------
@@ -82,3 +83,30 @@ class EventOut(BaseModel):
 
 
 BoardOut = dict[Stage, list[ApplicationOut]]
+
+
+# ---------- agent ----------
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+
+
+class SuggestionOut(BaseModel):
+    id: int
+    kind: SuggestionKind
+    status: SuggestionStatus
+    application_id: int | None
+    company: str | None
+    payload: dict
+    reason: str | None
+    summary: str
+    created_at: datetime
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    suggestions: list[SuggestionOut]

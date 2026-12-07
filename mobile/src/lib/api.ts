@@ -1,7 +1,17 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import type { AppEvent, Application, ApplicationInput, Board, Stage, User } from './types';
+import type {
+  AppEvent,
+  Application,
+  ApplicationInput,
+  Board,
+  ChatMessage,
+  ChatResponse,
+  Stage,
+  Suggestion,
+  User,
+} from './types';
 
 /**
  * Backend address.
@@ -95,4 +105,15 @@ export const api = {
   deleteApplication: (id: number) => request<void>(`/applications/${id}`, { method: 'DELETE' }),
 
   events: (id: number) => request<AppEvent[]>(`/applications/${id}/events`),
+
+  chat: (messages: ChatMessage[]) =>
+    request<ChatResponse>('/agent/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
+
+  pendingSuggestions: () => request<Suggestion[]>('/suggestions'),
+
+  approveSuggestion: (id: number) =>
+    request<Suggestion>(`/suggestions/${id}/approve`, { method: 'POST' }),
+
+  rejectSuggestion: (id: number) =>
+    request<Suggestion>(`/suggestions/${id}/reject`, { method: 'POST' }),
 };

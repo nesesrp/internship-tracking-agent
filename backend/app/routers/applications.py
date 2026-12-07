@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Application, ApplicationEvent, EventType, Stage, User
+from app.models import Application, EventType, Stage, User
+from app.services import change_stage as apply_stage_change
+from app.services import log_event as _log
 from app.schemas import (
     ApplicationCreate,
     ApplicationOut,
@@ -25,10 +27,6 @@ def _get_owned(app_id: int, user: User, db: Session) -> Application:
     if application is None or application.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
     return application
-
-
-def _log(application: Application, type_: EventType, message: str) -> None:
-    application.events.append(ApplicationEvent(type=type_, message=message))
 
 
 @router.get("", response_model=list[ApplicationOut])
@@ -104,12 +102,7 @@ def change_stage(
     db: Session = Depends(get_db),
 ):
     application = _get_owned(app_id, user, db)
-    old = application.stage
-    if data.stage != old:
-        application.stage = data.stage
-        if data.stage == Stage.applied and application.applied_on is None:
-            application.applied_on = date.today()
-        _log(application, EventType.stage_changed, f"Stage: {old.value} → {data.stage.value}")
+    if apply_stage_change(application, data.stage):
         db.commit()
         db.refresh(application)
     return application

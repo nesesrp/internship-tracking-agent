@@ -109,9 +109,14 @@ export default function BoardScreen() {
         </ScrollView>
       )}
 
-      <Pressable style={styles.fab} onPress={() => router.push('/add')}>
-        <Text style={styles.fabText}>+ Add posting</Text>
-      </Pressable>
+      <View style={styles.fabRow}>
+        <Pressable style={[styles.fab, styles.fabSecondary]} onPress={() => router.push('/chat')}>
+          <Text style={[styles.fabText, { color: colors.primary }]}>🤖 Assistant</Text>
+        </Pressable>
+        <Pressable style={styles.fab} onPress={() => router.push('/add')}>
+          <Text style={styles.fabText}>+ Add posting</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -167,10 +172,17 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, color: colors.muted },
   interview: { fontSize: 12, color: '#B45309', fontWeight: '600', marginTop: 4 },
   deadline: { fontSize: 12, color: colors.muted, fontWeight: '600', marginTop: 4 },
-  fab: {
+  fabRow: {
     position: 'absolute',
     bottom: 32,
-    alignSelf: 'center',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  fabSecondary: { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.12 },
+  fab: {
     backgroundColor: colors.primary,
     paddingHorizontal: 24,
     paddingVertical: 14,

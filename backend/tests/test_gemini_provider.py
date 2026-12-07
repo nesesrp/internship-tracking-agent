@@ -1,0 +1,50 @@
+"""Checks GeminiProvider's tool loop against real google-genai types, without network."""
+
+from google.genai import types
+
+from app.llm import ChatTurn, GeminiProvider, ToolSpec
+
+
+def _response(*parts):
+    return types.GenerateContentResponse(
+        candidates=[types.Candidate(content=types.Content(role="model", parts=list(parts)))]
+    )
+
+
+def test_tool_loop_sends_results_back(monkeypatch):
+    provider = GeminiProvider(api_key="test-key", model="test-model")
+    sent = []
+    replies = iter(
+        [
+            _response(types.Part(function_call=types.FunctionCall(id="c1", name="application_stats", args={}))),
+            _response(types.Part.from_text(text="You have 3 applications.")),
+        ]
+    )
+
+    def fake_generate(*, model, contents, config):
+        sent.append(list(contents))
+        assert config.automatic_function_calling.disable is True
+        assert config.tools[0].function_declarations[0].name == "application_stats"
+        return next(replies)
+
+    monkeypatch.setattr(provider._client.models, "generate_content", fake_generate)
+
+    executed = []
+
+    def execute(name, args):
+        executed.append((name, args))
+        return {"total": 3}
+
+    reply = provider.run(
+        "system",
+        [ChatTurn("user", "How many applications do I have?")],
+        [ToolSpec("application_stats", "stats", {"type": "object", "properties": {}})],
+        execute,
+    )
+
+    assert reply == "You have 3 applications."
+    assert executed == [("application_stats", {})]
+    second_call = sent[1]
+    assert [c.role for c in second_call] == ["user", "model", "user"]
+    fr = second_call[-1].parts[0].function_response
+    assert fr.name == "application_stats" and fr.id == "c1" and fr.response == {"total": 3}
