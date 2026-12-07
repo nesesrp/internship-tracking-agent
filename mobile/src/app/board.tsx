@@ -1,0 +1,185 @@
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { daysUntil, formatDate } from '@/lib/format';
+import { colors, stageInfo } from '@/lib/theme';
+import { STAGES, type Application, type Board } from '@/lib/types';
+
+export default function BoardScreen() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const { width } = useWindowDimensions();
+  const [board, setBoard] = useState<Board | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setBoard(await api.board());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load applications');
+    }
+  }, []);
+
+  // reload every time the board comes back into view (after adding / editing)
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  const columnWidth = Math.min(300, width * 0.8);
+  const total = board ? STAGES.reduce((n, s) => n + board[s].length, 0) : 0;
+
+  return (
+    <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={async () => {
+                await signOut();
+                router.replace('/login');
+              }}
+              hitSlop={10}
+            >
+              <Text style={styles.headerLink}>Log out</Text>
+            </Pressable>
+          ),
+        }}
+      />
+
+      <Text style={styles.greeting}>
+        Hi{user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''} 👋 · {total} application
+        {total === 1 ? '' : 's'}
+      </Text>
+
+      {error && <Text style={styles.error}>{error}</Text>}
+      {!board && !error && <ActivityIndicator style={{ marginTop: 40 }} />}
+
+      {board && (
+        <ScrollView
+          horizontal
+          contentContainerStyle={styles.columns}
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={columnWidth + 12}
+          decelerationRate="fast"
+        >
+          {STAGES.map((stage) => {
+            const info = stageInfo[stage];
+            const items = board[stage];
+            return (
+              <View key={stage} style={[styles.column, { width: columnWidth }]}>
+                <View style={styles.columnHeader}>
+                  <View style={[styles.dot, { backgroundColor: info.color }]} />
+                  <Text style={styles.columnTitle}>{info.label}</Text>
+                  <Text style={styles.count}>{items.length}</Text>
+                </View>
+                <ScrollView
+                  contentContainerStyle={{ gap: 10, paddingBottom: 100 }}
+                  refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                >
+                  {items.length === 0 && <Text style={styles.empty}>No applications</Text>}
+                  {items.map((a) => (
+                    <Card key={a.id} app={a} onPress={() => router.push(`/application/${a.id}`)} />
+                  ))}
+                </ScrollView>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      <Pressable style={styles.fab} onPress={() => router.push('/add')}>
+        <Text style={styles.fabText}>+ Add posting</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Card({ app, onPress }: { app: Application; onPress: () => void }) {
+  const left = app.deadline ? daysUntil(app.deadline) : null;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+      <Text style={styles.company}>{app.company}</Text>
+      <Text style={styles.position}>{app.position}</Text>
+      <View style={styles.meta}>
+        {app.source && <Text style={styles.metaText}>{app.source}</Text>}
+        {app.location && <Text style={styles.metaText}>📍 {app.location}</Text>}
+      </View>
+      {app.interview_at && (
+        <Text style={styles.interview}>🗓 Interview {formatDate(app.interview_at)}</Text>
+      )}
+      {left !== null && app.stage === 'saved' && (
+        <Text style={[styles.deadline, left <= 3 && { color: colors.danger }]}>
+          ⏰ {left < 0 ? 'Deadline passed' : left === 0 ? 'Deadline today' : `${left} days left`}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
+  headerLink: { color: colors.primary, fontWeight: '600', fontSize: 15 },
+  greeting: { fontSize: 15, color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 },
+  error: { color: colors.danger, padding: 16 },
+  columns: { paddingHorizontal: 16, gap: 12 },
+  column: { backgroundColor: '#EBEDF3', borderRadius: 14, padding: 10, flex: 1 },
+  columnHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  columnTitle: { fontSize: 15, fontWeight: '700', color: colors.text, flex: 1 },
+  count: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  empty: { color: colors.muted, textAlign: 'center', paddingVertical: 20, fontSize: 13 },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 12,
+    gap: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  company: { fontSize: 15, fontWeight: '700', color: colors.text },
+  position: { fontSize: 14, color: colors.text },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
+  metaText: { fontSize: 12, color: colors.muted },
+  interview: { fontSize: 12, color: '#B45309', fontWeight: '600', marginTop: 4 },
+  deadline: { fontSize: 12, color: colors.muted, fontWeight: '600', marginTop: 4 },
+  fab: {
+    position: 'absolute',
+    bottom: 32,
+    alignSelf: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 999,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  fabText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+});

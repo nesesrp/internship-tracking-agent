@@ -7,7 +7,8 @@ Software Engineering final project: an agentic assistant that helps students tra
 | Week | Scope | State |
 |---|---|---|
 | 1 | Backend skeleton, data model, auth (JWT), applications CRUD, stage changes, timeline events, tests | ✅ |
-| 2 | Mobile app (Expo): login, Kanban board, add posting · `parse_job`, `translate_job` · CV upload, `match_cv` | ⏳ |
+| 2 | Mobile app (Expo): login, Kanban board, add posting, detail with stage change and timeline | ✅ |
+| 2 | `parse_job`, `translate_job` · CV upload, `match_cv` | ⏳ |
 | 3 | `tailor_cv`, `draft_letter`, interview preparation, agenda/calendar, reminders | ⏳ |
 | 4 | In-app chat agent, evaluation, report, demo | ⏳ |
 
@@ -49,6 +50,26 @@ cd backend
 python -m pytest
 ```
 
+## Mobile app
+
+Expo (React Native) · Expo Router · TypeScript
+
+```bash
+# 1) backend must be reachable from the phone / simulator
+cd backend && source .venv/bin/activate
+uvicorn app.main:app --host 0.0.0.0 --reload
+
+# 2) in another terminal
+cd mobile
+npm install
+npx expo start          # press i for the iOS simulator, w for web,
+                        # or scan the QR code with Expo Go on a phone (same Wi-Fi)
+```
+
+The app finds the backend automatically (LAN IP of the dev machine on a phone, `localhost` on web and the simulator). To point it elsewhere set `EXPO_PUBLIC_API_URL`.
+
+Screens: login / sign up · Kanban board (Saved, Applied, Interview, Offer, Rejected) · add posting · application detail (move stage, timeline, delete).
+
 ## Project structure
 
 ```
@@ -65,4 +86,15 @@ backend/
 │       ├── auth.py
 │       └── applications.py
 └── tests/
+mobile/
+└── src/
+    ├── app/               # screens (Expo Router)
+    │   ├── _layout.tsx
+    │   ├── index.tsx      # redirect to login or board
+    │   ├── login.tsx
+    │   ├── board.tsx      # Kanban board
+    │   ├── add.tsx
+    │   └── application/[id].tsx
+    ├── components/
+    └── lib/               # api client, auth context, types, theme
 ```
