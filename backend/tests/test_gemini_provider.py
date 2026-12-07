@@ -48,3 +48,18 @@ def test_tool_loop_sends_results_back(monkeypatch):
     assert [c.role for c in second_call] == ["user", "model", "user"]
     fr = second_call[-1].parts[0].function_response
     assert fr.name == "application_stats" and fr.id == "c1" and fr.response == {"total": 3}
+
+
+def test_generate_json_uses_schema(monkeypatch):
+    provider = GeminiProvider(api_key="test-key", model="test-model")
+    seen = {}
+
+    def fake_generate(*, model, contents, config):
+        seen["mime"] = config.response_mime_type
+        seen["schema"] = config.response_json_schema
+        return _response(types.Part.from_text(text='{"a": 1}'))
+
+    monkeypatch.setattr(provider._client.models, "generate_content", fake_generate)
+    schema = {"type": "object", "properties": {"a": {"type": "integer"}}}
+    assert provider.generate_json("sys", "prompt", schema) == {"a": 1}
+    assert seen == {"mime": "application/json", "schema": schema}

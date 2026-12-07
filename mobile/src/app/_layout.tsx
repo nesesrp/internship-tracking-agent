@@ -23,6 +23,7 @@ export default function RootLayout() {
         <Stack.Screen name="add" options={{ title: 'Add posting', presentation: 'modal' }} />
         <Stack.Screen name="application/[id]" options={{ title: 'Application' }} />
         <Stack.Screen name="chat" options={{ title: 'Assistant' }} />
+        <Stack.Screen name="interview/[id]" options={{ title: 'Interview prep' }} />
       </Stack>
     </AuthProvider>
   );

@@ -8,6 +8,7 @@ import type {
   Board,
   ChatMessage,
   ChatResponse,
+  InterviewPrep,
   Stage,
   Suggestion,
   User,
@@ -108,6 +109,21 @@ export const api = {
 
   chat: (messages: ChatMessage[]) =>
     request<ChatResponse>('/agent/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
+
+  interviewPrep: async (appId: number): Promise<InterviewPrep | null> => {
+    try {
+      return await request<InterviewPrep>(`/applications/${appId}/interview-prep`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
+
+  generateInterviewPrep: (appId: number, language: 'tr' | 'en') =>
+    request<InterviewPrep>(`/applications/${appId}/interview-prep`, {
+      method: 'POST',
+      body: JSON.stringify({ language }),
+    }),
 
   pendingSuggestions: () => request<Suggestion[]>('/suggestions'),
 

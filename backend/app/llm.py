@@ -43,6 +43,10 @@ class LLMProvider(Protocol):
         execute_tool: ToolExecutor,
     ) -> str: ...
 
+    def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+        """One-shot generation whose output must match the given JSON Schema."""
+        ...
+
 
 class GeminiProvider:
     MAX_TOOL_ROUNDS = 6
@@ -118,6 +122,32 @@ class GeminiProvider:
             raise LLMUnavailable("The assistant is temporarily unavailable.") from e
 
         return "Sorry, I couldn't finish that request. Could you ask in a simpler way?"
+
+    def generate_json(self, system, prompt, schema) -> dict[str, Any]:
+        import json
+
+        from google.genai import errors
+
+        config = self._types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type="application/json",
+            response_json_schema=schema,
+        )
+        try:
+            response = self._client.models.generate_content(
+                model=self._model, contents=prompt, config=config
+            )
+            return json.loads(response.text or "")
+        except errors.APIError as e:
+            logger.warning("Gemini API error: %s", e)
+            if getattr(e, "code", None) == 429:
+                raise LLMUnavailable("The assistant is busy (rate limit). Try again in a minute.") from e
+            raise LLMUnavailable("The assistant is temporarily unavailable.") from e
+        except json.JSONDecodeError as e:
+            raise LLMUnavailable("The AI returned an unexpected answer. Please try again.") from e
+        except Exception as e:
+            logger.warning("LLM call failed: %s", e)
+            raise LLMUnavailable("The assistant is temporarily unavailable.") from e
 
 
 def get_llm() -> LLMProvider:

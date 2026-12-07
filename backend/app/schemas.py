@@ -110,3 +110,30 @@ class SuggestionOut(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     suggestions: list[SuggestionOut]
+
+
+# ---------- interview prep ----------
+class InterviewPrepRequest(BaseModel):
+    language: Literal["tr", "en"] = "tr"
+
+
+class InterviewQuestion(BaseModel):
+    category: Literal["technical", "behavioral", "role", "company"]
+    question: str
+    why: str
+    tip: str
+
+
+class InterviewPrepContent(BaseModel):
+    summary: str
+    focus_topics: list[str]
+    questions: list[InterviewQuestion]
+    questions_to_ask: list[str]
+
+
+class InterviewPrepOut(InterviewPrepContent):
+    id: int
+    application_id: int
+    language: str
+    based_on_posting: bool
+    created_at: datetime

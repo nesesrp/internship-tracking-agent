@@ -5,6 +5,7 @@ import {
   Alert,
   Linking,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -96,6 +97,22 @@ export default function ApplicationDetail() {
         )}
       </View>
 
+      <Pressable
+        onPress={() => router.push(`/interview/${app.id}`)}
+        style={({ pressed }) => [
+          styles.prep,
+          app.stage === 'interview' && styles.prepHighlight,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={styles.prepIcon}>🎯</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.prepTitle}>Prepare for interview</Text>
+          <Text style={styles.prepText}>Likely questions, answer tips and topics to review, based on this posting</Text>
+        </View>
+        <Text style={styles.prepArrow}>›</Text>
+      </Pressable>
+
       <Section title="Move to stage">
         <StagePicker value={app.stage} onChange={moveTo} disabled={busy} />
         {error && <Text style={styles.error}>{error}</Text>}
@@ -163,4 +180,19 @@ const styles = StyleSheet.create({
   eventText: { fontSize: 14, color: colors.text },
   eventTime: { fontSize: 12, color: colors.muted },
   error: { color: colors.danger, padding: 4 },
+  prep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  prepHighlight: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D' },
+  prepIcon: { fontSize: 26 },
+  prepTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  prepText: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  prepArrow: { fontSize: 26, color: colors.muted },
 });

@@ -9,7 +9,8 @@ Software Engineering final project: an agentic assistant that helps students tra
 | 1 | Backend skeleton, data model, auth (JWT), applications CRUD, stage changes, timeline events, tests | ✅ |
 | 2 | Mobile app (Expo): login, Kanban board, add posting, detail with stage change and timeline | ✅ |
 | 2 | `parse_job`, `translate_job` · CV upload, `match_cv` | ⏳ |
-| 3 | `tailor_cv`, `draft_letter`, interview preparation, agenda/calendar, reminders | ⏳ |
+| 3 | Interview preparation (`generate_interview_questions`) | ✅ |
+| 3 | `tailor_cv`, `draft_letter`, agenda/calendar, reminders | ⏳ |
 | 4 | In-app chat agent (Gemini, tool calling, approve/reject suggestions) | ✅ |
 | 4 | Evaluation, report, demo | ⏳ |
 
@@ -41,6 +42,7 @@ API docs: http://127.0.0.1:8000/docs. Use **Authorize** with your email as `user
 | GET / PATCH / DELETE | `/applications/{id}` | Read, update, delete |
 | PATCH | `/applications/{id}/stage` | Move to another stage |
 | GET | `/applications/{id}/events` | Timeline of the card |
+| GET / POST | `/applications/{id}/interview-prep` | Latest / generate interview preparation |
 | POST | `/agent/chat` | Chat with the agent; may return suggestions |
 | GET | `/suggestions` | Pending agent suggestions |
 | POST | `/suggestions/{id}/approve` · `/reject` | Apply or discard a suggestion |
@@ -54,7 +56,9 @@ GEMINI_API_KEY=...
 GEMINI_MODEL=gemini-3.8-flash
 ```
 
-Tools: `list_applications`, `get_application`, `upcoming_dates`, `application_stats`, `propose_application_update`, `propose_new_application`.
+Chat agent tools: `list_applications`, `get_application`, `upcoming_dates`, `application_stats`, `get_interview_prep`, `propose_application_update`, `propose_new_application`.
+
+**Interview preparation** (`app/agent/interview.py`): from the job posting, the model returns JSON matching a fixed schema: a role summary, topics to review, 10 questions (technical, behavioral, role, company), each with *why they ask* and *how to answer*, and questions to ask the interviewer. Output is validated before it is saved; Turkish or English.
 The agent never writes to the database: `propose_*` tools store a pending suggestion, and the backend applies it only when the user taps **Approve**. Without a key the assistant returns 503 and the rest of the app keeps working. All LLM calls go through `app/llm.py`, so the provider can be swapped in one place.
 
 Stages: `saved → applied → interview → offer / rejected`
@@ -100,11 +104,12 @@ backend/
 │   ├── deps.py            # current-user dependency
 │   ├── services.py        # shared business rules (stage changes, timeline)
 │   ├── llm.py             # LLM provider layer (Gemini)
-│   ├── agent/             # agent tools + system prompt
+│   ├── agent/             # chat tools, system prompt, interview prep
 │   └── routers/
 │       ├── auth.py
 │       ├── applications.py
 │       ├── agent.py
+│       ├── interview.py
 │       └── suggestions.py
 └── tests/
 mobile/
@@ -116,6 +121,7 @@ mobile/
     │   ├── board.tsx      # Kanban board
     │   ├── add.tsx
     │   ├── chat.tsx       # AI assistant
+    │   ├── interview/[id].tsx  # interview prep
     │   └── application/[id].tsx
     ├── components/
     └── lib/               # api client, auth context, types, theme

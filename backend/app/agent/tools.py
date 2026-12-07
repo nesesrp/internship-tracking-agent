@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.llm import ToolSpec
 from app.models import (
     Application,
+    InterviewPrep,
     Stage,
     Suggestion,
     SuggestionKind,
@@ -58,6 +59,16 @@ TOOL_SPECS: list[ToolSpec] = [
         name="application_stats",
         description="Number of applications per stage and how many were applied to in the last 30 days.",
         parameters={"type": "object", "properties": {}},
+    ),
+    ToolSpec(
+        name="get_interview_prep",
+        description="Get the saved interview preparation (questions, tips, focus topics) for an application, "
+        "e.g. to quiz the user or give feedback on their answers.",
+        parameters={
+            "type": "object",
+            "properties": {"application_id": {"type": "integer"}},
+            "required": ["application_id"],
+        },
     ),
     ToolSpec(
         name="propose_application_update",
@@ -230,6 +241,23 @@ class AgentTools:
         month_ago = date.today() - timedelta(days=30)
         recent = sum(1 for a in apps if a.applied_on and a.applied_on >= month_ago)
         return {"total": len(apps), "by_stage": by_stage, "applied_last_30_days": recent}
+
+    def tool_get_interview_prep(self, application_id: int):
+        app = self._owned(application_id)
+        if app is None:
+            return {"error": "Application not found"}
+        prep = self.db.scalars(
+            select(InterviewPrep)
+            .where(InterviewPrep.application_id == app.id)
+            .order_by(InterviewPrep.created_at.desc(), InterviewPrep.id.desc())
+        ).first()
+        if prep is None:
+            return {
+                "prep": None,
+                "message": "No preparation yet. The user can create it with 'Prepare for interview' "
+                "on the application screen.",
+            }
+        return {"company": app.company, "position": app.position, "prep": prep.content}
 
     # ----- proposal tools (never change applications directly) -----
     def _store(self, kind: SuggestionKind, payload: dict, reason: str, app: Application | None):

@@ -61,3 +61,24 @@ export interface ChatResponse {
   reply: string;
   suggestions: Suggestion[];
 }
+
+export type QuestionCategory = 'technical' | 'behavioral' | 'role' | 'company';
+
+export interface InterviewQuestion {
+  category: QuestionCategory;
+  question: string;
+  why: string;
+  tip: string;
+}
+
+export interface InterviewPrep {
+  id: number;
+  application_id: number;
+  language: 'tr' | 'en';
+  based_on_posting: boolean;
+  summary: string;
+  focus_topics: string[];
+  questions: InterviewQuestion[];
+  questions_to_ask: string[];
+  created_at: string;
+}

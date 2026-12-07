@@ -196,3 +196,10 @@ def test_conversation_must_end_with_user(client, auth_headers, use_llm):
         headers=auth_headers,
     )
     assert r.status_code == 422
+
+
+def test_get_interview_prep_tool(client, auth_headers, use_llm):
+    app = add(client, auth_headers, stage="interview")
+    fake = use_llm(FakeLLM(calls=[("get_interview_prep", {"application_id": app["id"]})]))
+    chat(client, auth_headers)
+    assert fake.results[0]["prep"] is None

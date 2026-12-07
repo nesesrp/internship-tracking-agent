@@ -80,6 +80,7 @@ class Application(Base):
         cascade="all, delete-orphan",
         order_by="ApplicationEvent.created_at",
     )
+    interview_preps: Mapped[list["InterviewPrep"]] = relationship(cascade="all, delete-orphan")
 
 
 class ApplicationEvent(Base):
@@ -116,3 +117,18 @@ class Suggestion(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     application: Mapped[Application | None] = relationship()
+
+
+class InterviewPrep(Base):
+    """AI-generated interview preparation for one application (latest one is shown)."""
+
+    __tablename__ = "interview_preps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), index=True
+    )
+    language: Mapped[str] = mapped_column(String(5))
+    based_on_posting: Mapped[bool] = mapped_column(default=True)
+    content: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
