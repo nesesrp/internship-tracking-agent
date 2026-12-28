@@ -1,3 +1,4 @@
+// CV screen: upload a PDF or paste the text.
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +10,7 @@ import { formatDateTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { Cv } from '@/lib/types';
 
+// The CV screen.
 export default function CvScreen() {
   const [cv, setCv] = useState<Cv | null>(null);
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,7 @@ export default function CvScreen() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  // Get the saved CV when the screen opens.
   useEffect(() => {
     api
       .getCv()
@@ -27,17 +30,21 @@ export default function CvScreen() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Lets the user choose a PDF and sends it to the backend.
   async function pickFile() {
     setError(null);
     setMessage(null);
+    // Open the file window of the phone.
     const result = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'text/plain'],
       copyToCacheDirectory: true,
     });
     if (result.canceled) return;
+    // The chosen file.
     const asset = result.assets[0];
     setBusy(true);
     try {
+      // The browser and the phone send files in different ways.
       const file =
         Platform.OS === 'web' && asset.file
           ? asset.file
@@ -51,6 +58,7 @@ export default function CvScreen() {
     }
   }
 
+  // Saves the pasted text.
   async function saveText() {
     setError(null);
     if (text.trim().length < 50) return setError('Please paste your full CV (at least 50 characters).');
@@ -69,6 +77,7 @@ export default function CvScreen() {
 
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
+  // What the user sees.
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.card}>
@@ -104,6 +113,7 @@ export default function CvScreen() {
         </View>
       )}
 
+      {/* Shows exactly what the AI will read. */}
       {cv && (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>What the agent reads</Text>
@@ -122,6 +132,7 @@ export default function CvScreen() {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 16, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 18, gap: 12 },

@@ -1,3 +1,4 @@
+// Detail page of one application. [id] in the file name is the number of the application.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -20,15 +21,20 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { AppEvent, Application, Stage } from '@/lib/types';
 
+// The detail screen.
 export default function ApplicationDetail() {
+  // Read the number from the address of the page.
   const { id } = useLocalSearchParams<{ id: string }>();
+  // The number comes as text, so turn it into a real number.
   const appId = Number(id);
+  // Used to go to another screen.
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Gets the application and its timeline at the same time.
   const load = useCallback(async () => {
     try {
       const [a, ev] = await Promise.all([api.getApplication(appId), api.events(appId)]);
@@ -39,10 +45,12 @@ export default function ApplicationDetail() {
     }
   }, [appId]);
 
+  // Load the data when the screen opens.
   useEffect(() => {
     load();
   }, [load]);
 
+  // Moves the card to another stage and loads the page again.
   async function moveTo(stage: Stage) {
     if (!app || stage === app.stage) return;
     setBusy(true);
@@ -56,8 +64,10 @@ export default function ApplicationDetail() {
     }
   }
 
+  // Asks "are you sure?" and then deletes the application.
   async function remove() {
     if (!app) return;
+    // The real delete step, after the user says yes.
     const doDelete = async () => {
       await api.deleteApplication(app.id);
       router.back();
@@ -75,6 +85,7 @@ export default function ApplicationDetail() {
   if (error && !app) return <Text style={styles.error}>{error}</Text>;
   if (!app) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
+  // What the user sees.
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: app.company }} />
@@ -98,6 +109,7 @@ export default function ApplicationDetail() {
       </View>
 
       <Pressable
+        // This card opens the interview preparation.
         onPress={() => router.push(`/interview/${app.id}`)}
         style={({ pressed }) => [
           styles.prep,
@@ -114,6 +126,7 @@ export default function ApplicationDetail() {
       </Pressable>
 
       <Pressable
+        // This card opens the CV match.
         onPress={() => router.push(`/cv-match/${app.id}`)}
         style={({ pressed }) => [styles.prep, pressed && { opacity: 0.85 }]}
       >
@@ -125,6 +138,7 @@ export default function ApplicationDetail() {
         <Text style={styles.prepArrow}>›</Text>
       </Pressable>
 
+      {/* The five stage buttons. */}
       <Section title="Move to stage">
         <StagePicker value={app.stage} onChange={moveTo} disabled={busy} />
         {error && <Text style={styles.error}>{error}</Text>}
@@ -136,6 +150,7 @@ export default function ApplicationDetail() {
         </Section>
       )}
 
+      {/* The timeline, newest change first. */}
       <Section title="Timeline">
         {events
           .slice()
@@ -156,7 +171,9 @@ export default function ApplicationDetail() {
   );
 }
 
+// A box with a title. It is used for each part of the page.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  // What the user sees.
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -165,7 +182,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+// One line with a label and a value, for example Source: LinkedIn.
 function Detail({ label, value }: { label: string; value: string }) {
+  // What the user sees.
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -174,6 +193,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 16, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, gap: 6 },

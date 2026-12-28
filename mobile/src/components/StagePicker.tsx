@@ -1,19 +1,25 @@
+// The five stage buttons. Used in the add form and on the detail page.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, stageInfo } from '@/lib/theme';
 import { STAGES, type Stage } from '@/lib/types';
 
+// value is the selected stage. onChange runs when another one is tapped.
 interface Props {
   value: Stage;
   onChange: (stage: Stage) => void;
   disabled?: boolean;
 }
 
+// Shows one button for each stage.
 export function StagePicker({ value, onChange, disabled }: Props) {
+  // What the user sees.
   return (
     <View style={styles.row}>
       {STAGES.map((stage) => {
+        // Name and colours of this stage.
         const info = stageInfo[stage];
+        // The selected stage is coloured.
         const active = stage === value;
         return (
           <Pressable
@@ -33,6 +39,7 @@ export function StagePicker({ value, onChange, disabled }: Props) {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {

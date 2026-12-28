@@ -1,3 +1,4 @@
+// Profile screen: statistics, personal details, password and account.
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +11,7 @@ import { formatDate } from '@/lib/format';
 import { colors, stageInfo } from '@/lib/theme';
 import { STAGES, type Profile } from '@/lib/types';
 
+// A message under a form: success (ok) or error.
 type Msg = { ok: boolean; text: string } | null;
 
 /** "a, b , ,c" -> ["a", "b", "c"] */
@@ -22,20 +24,26 @@ function splitList(text: string): string[] {
 
 /** The backend keeps one full name; the last word is the last name ("Ayşe Nur Kaya" -> "Ayşe Nur" + "Kaya"). */
 function splitName(full: string | null): { first: string; last: string } {
+  // Split the name into words.
   const parts = (full ?? '').trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) return { first: parts[0] ?? '', last: '' };
   return { first: parts.slice(0, -1).join(' '), last: parts[parts.length - 1] };
 }
 
+// First letters for the round picture, for example DK.
 function initials(name: string | null, email: string): string {
   const { first, last } = splitName(name);
+  // First letters of the name. Without a name, use the email.
   const letters = first ? first[0] + (last[0] ?? '') : email.slice(0, 2);
   return letters.toLocaleUpperCase('tr');
 }
 
+// Takes the text out of an error.
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
+// Each part of the page has its own states below.
 export default function ProfileScreen() {
+  // Used to go to another screen.
   const router = useRouter();
   const { signOut, refreshUser } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -87,6 +95,7 @@ export default function ProfileScreen() {
   );
 
   // ---------------------------------------------------------------- personal information
+  // Opens the form with the current values.
   function startPersonal(p: Profile) {
     const { first, last } = splitName(p.full_name);
     setFirstName(first);
@@ -97,8 +106,10 @@ export default function ProfileScreen() {
     setEditingPersonal(true);
   }
 
+  // The password is asked only if the email is changed.
   const emailChanged = !!profile && email.trim().toLowerCase() !== profile.email;
 
+  // Saves the name and the email.
   async function savePersonal() {
     if (!profile) return;
     if (!firstName.trim()) return setPersonalMsg({ ok: false, text: 'First name is required.' });
@@ -110,6 +121,7 @@ export default function ProfileScreen() {
     try {
       // email first: if the password is wrong, nothing is changed
       if (emailChanged) await api.changeEmail(email.trim(), emailPw);
+      // Save the name and show the new profile.
       const p = await api.updateProfile({ full_name: `${firstName.trim()} ${lastName.trim()}`.trim() });
       setProfile(p);
       setEditingPersonal(false);
@@ -123,6 +135,7 @@ export default function ProfileScreen() {
   }
 
   // ---------------------------------------------------------------- education & goals
+  // Opens the education and goals form.
   function startEdu(p: Profile) {
     setUniversity(p.university ?? '');
     setDepartment(p.department ?? '');
@@ -133,7 +146,9 @@ export default function ProfileScreen() {
     setEditingEdu(true);
   }
 
+  // Saves the school and the goals. The assistant uses them for advice.
   async function saveEdu() {
+    // The year must be a number between 1990 and 2100.
     const year = gradYear.trim() ? Number(gradYear.trim()) : null;
     if (year !== null && (!Number.isInteger(year) || year < 1990 || year > 2100)) {
       return setEduMsg({ ok: false, text: 'Graduation year should look like 2027.' });
@@ -141,6 +156,7 @@ export default function ProfileScreen() {
     setEduBusy(true);
     setEduMsg(null);
     try {
+      // Send the form to the backend.
       const p = await api.updateProfile({
         university,
         department,
@@ -159,6 +175,7 @@ export default function ProfileScreen() {
   }
 
   // ---------------------------------------------------------------- password
+  // Checks the new password and sends it to the backend.
   async function changePassword() {
     if (!currentPw) return setPwMsg({ ok: false, text: 'Enter your current password.' });
     if (newPw.length < 8) return setPwMsg({ ok: false, text: 'New password needs at least 8 characters.' });
@@ -179,6 +196,7 @@ export default function ProfileScreen() {
   }
 
   // ---------------------------------------------------------------- delete account
+  // Asks one more time before deleting.
   function confirmDelete() {
     if (!deletePw) return setDeleteMsg({ ok: false, text: 'Enter your password first.' });
     Alert.alert(
@@ -191,6 +209,7 @@ export default function ProfileScreen() {
     );
   }
 
+  // Deletes the account, logs out and goes to the login screen.
   async function deleteAccount() {
     setDeleteBusy(true);
     try {
@@ -212,10 +231,12 @@ export default function ProfileScreen() {
     );
   }
 
+  // Values for the page.
   const { stats } = profile;
   const name = splitName(profile.full_name);
   const study = [profile.university, profile.department].filter(Boolean).join(' · ');
 
+  // What the user sees.
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       {/* ---------- who ---------- */}
@@ -396,7 +417,9 @@ export default function ProfileScreen() {
   );
 }
 
+// A box with a title and an optional Edit button.
 function Section({ title, onEdit, children }: { title: string; onEdit?: () => void; children: ReactNode }) {
+  // What the user sees.
   return (
     <View style={styles.card}>
       <View style={styles.row}>
@@ -412,12 +435,15 @@ function Section({ title, onEdit, children }: { title: string; onEdit?: () => vo
   );
 }
 
+// Shows a green or red message.
 function Message({ msg }: { msg: Msg }) {
   if (!msg) return null;
   return <Text style={msg.ok ? styles.success : styles.error}>{msg.text}</Text>;
 }
 
+// One number in the statistics.
 function Stat({ value, label }: { value: string; label: string }) {
+  // What the user sees.
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -426,7 +452,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
+// One line with a label and a value.
 function Info({ label, value }: { label: string; value: string | null }) {
+  // What the user sees.
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
@@ -435,7 +463,9 @@ function Info({ label, value }: { label: string; value: string | null }) {
   );
 }
 
+// Small boxes for lists, for example target roles.
 function Chips({ label, items }: { label: string; items: string[] }) {
+  // What the user sees.
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.infoLabel}>{label}</Text>
@@ -454,6 +484,7 @@ function Chips({ label, items }: { label: string; items: string[] }) {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 16, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 18, gap: 12 },

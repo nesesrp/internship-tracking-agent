@@ -1,3 +1,4 @@
+// Reminder settings: on/off switches and a test notification.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
@@ -18,6 +19,7 @@ import {
 import { colors } from '@/lib/theme';
 import type { Reminder } from '@/lib/types';
 
+// Show at most 5 reminders in the list.
 const SHOWN = 5;
 
 /** Reminder settings. `onChange` lets the parent reload after a switch is flipped. */
@@ -28,6 +30,7 @@ export function RemindersCard({ showUpcoming = true, onChange }: { showUpcoming?
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Reads the permission, the settings and the coming reminders.
   const refresh = useCallback(async () => {
     try {
       const [perm, p] = await Promise.all([permissionState(), getPrefs()]);
@@ -40,14 +43,17 @@ export function RemindersCard({ showUpcoming = true, onChange }: { showUpcoming?
     }
   }, []);
 
+  // Read the settings again each time the screen opens.
   useFocusEffect(
     useCallback(() => {
       refresh();
     }, [refresh]),
   );
 
+  // Saves the switch and sets the reminders on the phone again.
   async function toggle(key: keyof ReminderPrefs, value: boolean) {
     if (!prefs) return;
+    // Change only this switch.
     const next = { ...prefs, [key]: value };
     setLocalPrefs(next);
     await setPrefs(next);
@@ -56,17 +62,21 @@ export function RemindersCard({ showUpcoming = true, onChange }: { showUpcoming?
     onChange?.();
   }
 
+  // Asks for the notification permission.
   async function enable() {
+    // If the user says no, show the warning.
     const granted = await askPermission();
     if (!granted) {
       setPermission(await permissionState());
       return;
     }
+    // Set the reminders and show how many there are.
     const n = await syncReminders();
     setMessage(`Reminders on ✓ ${n} scheduled`);
     await refresh();
   }
 
+  // Sends a test notification after 5 seconds.
   async function test() {
     setMessage(null);
     if (!(await askPermission())) return setPermission(await permissionState());
@@ -85,6 +95,7 @@ export function RemindersCard({ showUpcoming = true, onChange }: { showUpcoming?
     );
   }
 
+  // What the user sees.
   return (
     <View style={styles.card}>
       <Text style={styles.sectionTitle}>Reminder settings</Text>
@@ -143,7 +154,9 @@ export function RemindersCard({ showUpcoming = true, onChange }: { showUpcoming?
   );
 }
 
+// One line with a switch.
 function ToggleRow(props: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void }) {
+  // What the user sees.
   return (
     <View style={styles.toggleRow}>
       <View style={{ flex: 1 }}>
@@ -155,6 +168,7 @@ function ToggleRow(props: { title: string; subtitle: string; value: boolean; onC
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 18, gap: 12 },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },

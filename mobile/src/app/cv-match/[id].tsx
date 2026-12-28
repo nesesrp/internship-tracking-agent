@@ -1,3 +1,4 @@
+// CV match and tailored CV for one posting. There are two tabs.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -9,20 +10,26 @@ import { colors } from '@/lib/theme';
 import type { Application, Cv, CvMatch, TailoredCv } from '@/lib/types';
 
 
+// The CV match screen.
 export default function CvMatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // The number comes as text, so turn it into a real number.
   const appId = Number(id);
+  // Used to go to another screen.
   const router = useRouter();
   const [app, setApp] = useState<Application | null>(null);
   const [cv, setCv] = useState<Cv | null>(null);
   const [match, setMatch] = useState<CvMatch | null>(null);
   const [tailored, setTailored] = useState<TailoredCv | null>(null);
+  // Which tab is open.
   const [tab, setTab] = useState<'match' | 'tailored'>('match');
+  // Language of the AI answers.
   const language = 'en'; // the app is English; AI output too, whatever the posting's language
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Gets the application, the CV and the saved results at the same time.
   async function load() {
     try {
       const [a, c, m, t] = await Promise.all([
@@ -42,11 +49,13 @@ export default function CvMatchScreen() {
     }
   }
 
+  // Load everything when the screen opens.
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appId]);
 
+  // Asks the backend for a new match or a new tailored CV.
   async function run(kind: 'match' | 'tailored') {
     setBusy(true);
     setError(null);
@@ -60,6 +69,7 @@ export default function CvMatchScreen() {
     }
   }
 
+  // Makes a PDF of the tailored CV and opens the share menu.
   async function exportPdf() {
     if (!tailored) return;
     try {
@@ -73,10 +83,12 @@ export default function CvMatchScreen() {
   if (!app) return <Text style={styles.error}>{error}</Text>;
 
 
+  // What the user sees.
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: `${app.company} · CV` }} />
 
+      {/* Without a CV, the user is sent to the CV screen first. */}
       {!cv ? (
         <View style={styles.card}>
           <Text style={styles.bigIcon}>📄</Text>
@@ -151,7 +163,9 @@ export default function CvMatchScreen() {
   );
 }
 
+// Shown when there is no result yet.
 function Empty({ icon, title, text }: { icon: string; title: string; text: string }) {
+  // What the user sees.
   return (
     <View style={styles.card}>
       <Text style={styles.bigIcon}>{icon}</Text>
@@ -161,15 +175,20 @@ function Empty({ icon, title, text }: { icon: string; title: string; text: strin
   );
 }
 
+// Green for a high score, orange for a middle one, red for a low one.
 function scoreColor(score: number) {
   if (score >= 75) return '#15803D';
   if (score >= 50) return '#B45309';
   return '#B91C1C';
 }
 
+// First tab: the score, missing skills and skills that are in the CV.
 function MatchView({ match }: { match: CvMatch }) {
+  // Requirements that are in the CV.
   const have = match.requirements.filter((r) => r.in_cv);
+  // Requirements that are not in the CV.
   const missing = match.requirements.filter((r) => !r.in_cv);
+  // What the user sees.
   return (
     <>
       <View style={[styles.card, styles.scoreCard]}>
@@ -225,9 +244,12 @@ function MatchView({ match }: { match: CvMatch }) {
   );
 }
 
+// Second tab: the new CV.
 function TailoredView({ cv }: { cv: TailoredCv }) {
+  // What the user sees.
   return (
     <>
+      {/* Skills that are not in the old CV. The backend finds them. */}
       {cv.warnings.length > 0 && (
         <Text style={styles.warning}>
           ⚠️ Check these skills, they don't appear in your original CV: {cv.warnings.join(', ')}. Remove them if
@@ -319,7 +341,9 @@ function TailoredView({ cv }: { cv: TailoredCv }) {
   );
 }
 
+// One part of the CV with its title.
 function CvSection({ title, children }: { title: string; children: React.ReactNode }) {
+  // What the user sees.
   return (
     <View style={{ gap: 6, marginTop: 10 }}>
       <Text style={styles.cvSectionTitle}>{title}</Text>
@@ -328,6 +352,7 @@ function CvSection({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 48, maxWidth: 720, width: '100%', alignSelf: 'center' },
   card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, gap: 8 },

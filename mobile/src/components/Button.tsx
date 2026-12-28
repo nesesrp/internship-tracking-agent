@@ -1,7 +1,9 @@
+// Button used on all screens.
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors } from '@/lib/theme';
 
+// loading shows a spinner. variant changes the colour.
 interface Props {
   title: string;
   onPress: () => void;
@@ -9,8 +11,11 @@ interface Props {
   variant?: 'primary' | 'ghost' | 'danger';
 }
 
+// The button. It cannot be tapped while loading.
 export function Button({ title, onPress, loading, variant = 'primary' }: Props) {
+  // Is it the main (filled) button?
   const primary = variant === 'primary';
+  // What the user sees.
   return (
     <Pressable
       onPress={onPress}
@@ -22,6 +27,7 @@ export function Button({ title, onPress, loading, variant = 'primary' }: Props) 
         pressed && { opacity: 0.8 },
       ]}
     >
+      {/* While loading, show a spinner instead of the text. */}
       {loading ? (
         <ActivityIndicator color={primary ? '#fff' : colors.primary} />
       ) : (
@@ -38,6 +44,7 @@ export function Button({ title, onPress, loading, variant = 'primary' }: Props) 
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   base: { paddingVertical: 13, borderRadius: 10, alignItems: 'center' },
   primary: { backgroundColor: colors.primary },

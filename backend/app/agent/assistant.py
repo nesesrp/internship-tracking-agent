@@ -1,3 +1,4 @@
+# The chat assistant: the instructions for the AI and the start of a chat.
 from datetime import date
 
 from sqlalchemy.orm import Session
@@ -6,6 +7,7 @@ from app.agent.tools import TOOL_SPECS, AgentTools
 from app.llm import ChatTurn, LLMProvider
 from app.models import Suggestion, User
 
+# The instructions (prompt) sent to the AI with every message.
 SYSTEM_PROMPT = """You are the assistant inside "InternPath", a mobile app where university \
 students track their internship and job applications.
 
@@ -35,6 +37,7 @@ emails or browse the web.
 """
 
 
+# Turns the profile (school, goals) into short lines for the prompt.
 def profile_summary(user: User) -> str:
     """Profile details the user filled in, as short lines for the system prompt (empty if none)."""
     p = user.profile
@@ -55,16 +58,20 @@ def profile_summary(user: User) -> str:
     return "From the user's profile (use it to personalise advice, never to fill in application fields):\n" + "\n".join(f"- {l}" for l in lines) + "\n"
 
 
+# Called when the user sends a message.
 def run_chat(db: Session, user: User, llm: LLMProvider, history: list[ChatTurn]) -> tuple[str, list[Suggestion]]:
+    # Everything the user wrote. It is used to check for made-up positions.
     user_text = "\n".join(t.content for t in history if t.role == "user")
     tools = AgentTools(db, user, user_text)
     today = date.today()
+    # Fill in today's date, the name and the profile.
     system = SYSTEM_PROMPT.format(
         today=today.isoformat(),
         weekday=today.strftime("%A"),
         name=user.full_name or "the user",
         profile=profile_summary(user),
     )
+    # Start the tool loop in llm.py and wait for the answer.
     reply = llm.run(system, history, TOOL_SPECS, tools.execute)
     db.commit()  # persist suggestions created during this turn
     return reply, tools.created_suggestions

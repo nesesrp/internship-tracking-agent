@@ -23,8 +23,10 @@ from app.models import (
     User,
 )
 
+# Allowed stage names.
 STAGE_VALUES = [s.value for s in Stage]
 
+# The list of tools the AI can see: 5 tools read data, 2 tools prepare a suggestion.
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="list_applications",
@@ -111,11 +113,13 @@ TOOL_SPECS: list[ToolSpec] = [
 
 
 # ---------- payload validation for proposals ----------
+# Checks the values from the AI, for example that a date is really a date.
 class _Dates(BaseModel):
     stage: Stage | None = None
     deadline: date | None = None
     interview_at: datetime | None = None
 
+    # Removes the time zone and keeps the hour the user said.
     @field_validator("interview_at")
     @classmethod
     def _naive(cls, v: datetime | None):
@@ -123,10 +127,12 @@ class _Dates(BaseModel):
         return v.replace(tzinfo=None) if v else v
 
 
+# Allowed fields when changing an application.
 class UpdatePayload(_Dates):
     note: str | None = None
 
 
+# Allowed fields when adding a new application.
 class CreatePayload(_Dates):
     company: str
     position: str
@@ -134,6 +140,7 @@ class CreatePayload(_Dates):
     location: str | None = None
 
 
+# Short information about one application for the AI.
 def _summary(a: Application) -> dict[str, Any]:
     return {
         "id": a.id,
@@ -148,13 +155,16 @@ def _summary(a: Application) -> dict[str, Any]:
     }
 
 
+# Makes two texts easy to compare.
 def _norm(text: str) -> str:
     """Lower-case for comparing what the user wrote with what the model proposes (Turkish İ/I aware)."""
     text = text.lower().replace("\u0307", "")  # "İ".lower() leaves a combining dot
     return " ".join(text.split())
 
 
+# The code of the tools. It works only with the data of the logged-in user.
 class AgentTools:
+    # Keeps the database, the user and the user's messages for the tools.
     def __init__(self, db: Session, user: User, user_text: str = ""):
         self.db = db
         self.user = user
@@ -163,7 +173,9 @@ class AgentTools:
         self.created_suggestions: list[Suggestion] = []
 
     # dispatcher used by the LLM provider
+    # Runs the tool the AI asked for.
     def execute(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        # Find the function with the name of the tool, for example tool_list_applications.
         handler = getattr(self, f"tool_{name}", None)
         if handler is None:
             return {"error": f"Unknown tool {name}"}
@@ -172,6 +184,7 @@ class AgentTools:
         except TypeError as e:
             return {"error": f"Bad arguments: {e}"}
 
+    # Returns the application only if it belongs to this user.
     def _owned(self, application_id: Any) -> Application | None:
         try:
             app = self.db.get(Application, int(application_id))
@@ -179,10 +192,12 @@ class AgentTools:
             return None
         return app if app and app.user_id == self.user.id else None
 
+    # Start of every list query: only this user's applications.
     def _apps(self):
         return select(Application).where(Application.user_id == self.user.id)
 
     # ----- read tools -----
+    # Tool 1: list the applications. Can filter by stage or by a word.
     def tool_list_applications(self, stage: str | None = None, search: str | None = None):
         query = self._apps()
         if stage:
@@ -202,6 +217,7 @@ class AgentTools:
         apps = self.db.scalars(query.order_by(Application.updated_at.desc())).all()
         return {"count": len(apps), "applications": [_summary(a) for a in apps]}
 
+    # Tool 2: all details of one application.
     def tool_get_application(self, application_id: int):
         app = self._owned(application_id)
         if app is None:
@@ -215,6 +231,7 @@ class AgentTools:
         ]
         return data
 
+    # Tool 3: deadlines and interviews in the next days.
     def tool_upcoming_dates(self, days: int = 14):
         days = max(1, min(int(days), 90))
         today = date.today()
@@ -242,6 +259,7 @@ class AgentTools:
         items.sort(key=lambda i: i["date"])
         return {"today": today.isoformat(), "window_days": days, "items": items}
 
+    # Tool 4: number of applications in each stage.
     def tool_application_stats(self):
         apps = self.db.scalars(self._apps()).all()
         by_stage = {s.value: 0 for s in Stage}
@@ -251,6 +269,7 @@ class AgentTools:
         recent = sum(1 for a in apps if a.applied_on and a.applied_on >= month_ago)
         return {"total": len(apps), "by_stage": by_stage, "applied_last_30_days": recent}
 
+    # Tool 5: the saved interview questions.
     def tool_get_interview_prep(self, application_id: int):
         app = self._owned(application_id)
         if app is None:
@@ -269,6 +288,7 @@ class AgentTools:
         return {"company": app.company, "position": app.position, "prep": prep.content}
 
     # ----- proposal tools (never change applications directly) -----
+    # Saves the suggestion as pending. The application is NOT changed here.
     def _store(self, kind: SuggestionKind, payload: dict, reason: str, app: Application | None):
         suggestion = Suggestion(
             user_id=self.user.id,
@@ -286,6 +306,7 @@ class AgentTools:
             "message": "A card was shown to the user. Tell them to approve it; do not say it is done.",
         }
 
+    # Tool 6: suggest a change to an application.
     def tool_propose_application_update(self, application_id: int, reason: str = "", **changes):
         app = self._owned(application_id)
         if app is None:
@@ -299,9 +320,11 @@ class AgentTools:
             return {"error": "Nothing to change"}
         return self._store(SuggestionKind.update, data, reason, app)
 
+    # Tool 7: suggest a new application.
     def tool_propose_new_application(self, reason: str = "", **fields):
         # guard against made-up values: the position must come from the user, not from the model
         position = _norm(str(fields.get("position", "")))
+        # The position is not in the user's messages: refuse it and tell the AI to ask the user.
         if self.user_text and position and position not in self.user_text:
             return {
                 "error": "The user did not say this position. Ask the user which position it is, "

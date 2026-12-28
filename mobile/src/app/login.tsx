@@ -1,3 +1,4 @@
+// Login and sign-up screen. Both use the same form.
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,9 +9,12 @@ import { Field } from '@/components/Field';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/lib/theme';
 
+// The login screen.
 export default function Login() {
   const { signIn, signUp } = useAuth();
+  // Used to go to another screen.
   const router = useRouter();
+  // mode decides which form is shown: login or register.
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,6 +22,7 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Runs when the button is tapped: checks the fields, then logs in or signs up.
   async function submit() {
     setError(null);
     if (!email || !password) return setError('Email and password are required.');
@@ -27,6 +32,7 @@ export default function Login() {
     try {
       if (mode === 'login') await signIn(email, password);
       else await signUp(email, password, fullName);
+      // Success: go to the board.
       router.replace('/board');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
@@ -35,6 +41,7 @@ export default function Login() {
     }
   }
 
+  // What the user sees.
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -46,6 +53,7 @@ export default function Login() {
         <Text style={styles.subtitle}>Keep every internship and job application in one place.</Text>
 
         <View style={styles.form}>
+          {/* The name is asked only when signing up. */}
           {mode === 'register' && (
             <Field label="Full name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
           )}
@@ -85,6 +93,7 @@ export default function Login() {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   container: { flex: 1, justifyContent: 'center', padding: 24, gap: 8, maxWidth: 480, width: '100%', alignSelf: 'center' },

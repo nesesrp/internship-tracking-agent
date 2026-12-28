@@ -1,21 +1,27 @@
+// Makes a PDF or plain text from the tailored CV.
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import type { TailoredCv } from './types';
 
+// Makes special characters safe for HTML.
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// One part of the CV. Empty parts are left out.
 function section(title: string, body: string) {
   return body.trim() ? `<h2>${esc(title)}</h2>${body}` : '';
 }
 
+// A list with bullet points.
 function bullets(items: string[]) {
   return items.length ? `<ul>${items.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
 }
 
+// Writes the CV as an HTML page. The PDF is made from it.
 export function tailoredCvHtml(cv: TailoredCv): string {
+  // Titles in the language of the CV.
   const tr = cv.language === 'tr';
   const t = {
     profile: tr ? 'Profil' : 'Profile',
@@ -68,6 +74,7 @@ ${section(t.other, bullets(cv.other))}
 
 /** Creates a PDF of the tailored CV and opens the share sheet (or the print dialog on web). */
 export async function shareTailoredCv(cv: TailoredCv) {
+  // The page that becomes a PDF.
   const html = tailoredCvHtml(cv);
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
@@ -83,6 +90,7 @@ export async function shareTailoredCv(cv: TailoredCv) {
 
 /** Plain text version for copying into application forms. */
 export function tailoredCvText(cv: TailoredCv): string {
+  // The text line by line.
   const lines = [cv.name, cv.headline, cv.contact, '', cv.summary, '', cv.skills.join(' · ')];
   for (const e of cv.experience) {
     lines.push('', `${e.title} – ${e.organization} (${e.period})`, ...e.bullets.map((b) => `• ${b}`));

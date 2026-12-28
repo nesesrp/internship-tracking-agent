@@ -1,17 +1,22 @@
+# Tests for the reminder times.
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.models import Application, Stage
 from app.reminders import build_reminders
 
+# Time zone used in the tests.
 IST = ZoneInfo("Europe/Istanbul")  # UTC+3
+# A fixed time, so the results are always the same.
 NOW = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
 
 
+# Helper: makes an application without the database.
 def app_(id_, stage, **kw):
     return Application(id=id_, company=kw.pop("company", "Ege Bilişim"), position="Backend Intern", stage=stage, **kw)
 
 
+# An interview has two reminders.
 def test_interview_reminders_one_day_and_one_hour_before():
     at = datetime(2026, 12, 23, 7, 30)  # naive UTC from SQLite = 10:30 in İstanbul
     rs = build_reminders([app_(1, Stage.interview, company="Nova Yazılım", interview_at=at)], NOW, IST)
@@ -22,6 +27,7 @@ def test_interview_reminders_one_day_and_one_hour_before():
     assert rs[1].fire_at == datetime(2026, 12, 23, 6, 30, tzinfo=timezone.utc)
 
 
+# Deadline reminders come at 09:00 in the user's time zone.
 def test_deadline_reminders_at_nine_local_time():
     rs = build_reminders([app_(2, Stage.saved, deadline=date(2026, 12, 28))], NOW, IST)
     assert [r.id for r in rs] == ["deadline-3d-2", "deadline-1d-2", "deadline-0d-2"]
@@ -32,6 +38,7 @@ def test_deadline_reminders_at_nine_local_time():
     assert "28 Dec" in rs[0].body
 
 
+# Old reminders and rejected applications are left out.
 def test_past_and_irrelevant_reminders_are_skipped():
     apps = [
         app_(1, Stage.saved, deadline=date(2026, 12, 23)),  # 3-days-before (20 Dec) is in the past
@@ -44,6 +51,7 @@ def test_past_and_irrelevant_reminders_are_skipped():
     assert [r.id for r in rs] == ["deadline-1d-1", "deadline-0d-1"]
 
 
+# Each reminder type can be turned off, and the list is sorted by time.
 def test_toggles_and_sorting():
     apps = [
         app_(1, Stage.saved, deadline=date(2026, 12, 28)),
@@ -55,6 +63,7 @@ def test_toggles_and_sorting():
     assert [r.fire_at for r in rs] == sorted(r.fire_at for r in rs)
 
 
+# The endpoint returns the list.
 def test_reminders_endpoint(client, auth_headers):
     soon = (datetime.now(timezone.utc) + timedelta(days=3)).replace(microsecond=0)
     deadline = (datetime.now(timezone.utc) + timedelta(days=10)).date()
@@ -81,6 +90,7 @@ def test_reminders_endpoint(client, auth_headers):
     assert client.get("/reminders").status_code == 401
 
 
+# The notifications screen can also show recent reminders.
 def test_recent_reminders_for_the_in_app_list():
     apps = [app_(1, Stage.saved, deadline=date(2026, 12, 20))]  # deadline was yesterday
     assert build_reminders(apps, NOW, IST) == []
@@ -89,6 +99,7 @@ def test_recent_reminders_for_the_in_app_list():
     assert [r.id for r in build_reminders(apps, NOW, IST, past=timedelta(days=2))] == ["deadline-0d-1"]
 
 
+# past_days adds the reminders of the last days.
 def test_past_days_parameter(client, auth_headers):
     yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date()
     client.post("/applications", json={"company": "Ege", "position": "Intern", "deadline": yesterday.isoformat()}, headers=auth_headers)

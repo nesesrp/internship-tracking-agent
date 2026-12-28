@@ -6,10 +6,13 @@ from typing import Literal
 from app.llm import LLMProvider
 from app.models import Application
 
+# Allowed languages for the AI answer.
 Language = Literal["tr", "en"]
+# Name of the language in the prompt.
 LANGUAGE_NAME = {"tr": "Turkish", "en": "English"}
 
 
+# The posting part of the prompt.
 def _posting_block(app: Application) -> str:
     posting = (app.description or "").strip()
     lines = [f"Company: {app.company}", f"Position: {app.position}"]
@@ -20,11 +23,13 @@ def _posting_block(app: Application) -> str:
     return "\n".join(lines)
 
 
+# The CV part of the prompt.
 def _cv_block(cv_text: str) -> str:
     return f'Candidate CV:\n"""\n{cv_text[:12000]}\n"""'
 
 
 # ---------------------------------------------------------------- match_cv
+# The format of the answer: a list of requirements, each with in_cv true or false.
 MATCH_SCHEMA = {
     "type": "object",
     "properties": {
@@ -59,15 +64,19 @@ MATCH_SCHEMA = {
     "required": ["summary", "requirements", "strengths"],
 }
 
+# Instructions for the comparison.
 MATCH_SYSTEM = """You compare a student's CV with a job posting. List the requirements of the posting \
 and decide for each one whether the CV clearly shows it. Be strict and honest: mark in_cv true only if \
 the CV mentions the skill or clearly equivalent experience. Never assume skills that are not written."""
 
+# A required skill counts twice in the score.
 WEIGHTS = {"required": 2, "nice_to_have": 1}
 
 
+# The score is calculated here by code, not by the AI.
 def compute_score(requirements: list[dict]) -> int:
     """Weighted share of requirements covered by the CV (required counts double)."""
+    # Example: 10 of 15 points → 67.
     total = sum(WEIGHTS[r["importance"]] for r in requirements)
     if total == 0:
         return 0
@@ -75,6 +84,7 @@ def compute_score(requirements: list[dict]) -> int:
     return round(100 * covered / total)
 
 
+# Compares the CV with the posting: the AI checks each requirement, code gives the score.
 def match_cv(llm: LLMProvider, app: Application, cv_text: str, language: Language) -> dict:
     prompt = (
         f"{_posting_block(app)}\n\n{_cv_block(cv_text)}\n\n"
@@ -82,6 +92,7 @@ def match_cv(llm: LLMProvider, app: Application, cv_text: str, language: Languag
     )
     data = llm.generate_json(MATCH_SYSTEM, prompt, MATCH_SCHEMA)
     requirements = []
+    # Clean the answer and skip empty items.
     for r in data.get("requirements", []):
         if not isinstance(r, dict) or not str(r.get("skill", "")).strip():
             continue
@@ -106,6 +117,7 @@ def match_cv(llm: LLMProvider, app: Application, cv_text: str, language: Languag
 
 
 # ---------------------------------------------------------------- tailor_cv
+# The format of the new CV.
 TAILOR_SCHEMA = {
     "type": "object",
     "properties": {
@@ -168,6 +180,7 @@ TAILOR_SCHEMA = {
     "required": ["name", "contact", "headline", "summary", "skills", "experience", "projects", "education", "other", "changes"],
 }
 
+# Instructions for the new CV: use only facts from the old one.
 TAILOR_SYSTEM = """You tailor a student's CV to one job posting. STRICT RULES:
 - Use ONLY facts that are in the original CV. Never add skills, tools, jobs, projects, dates, grades \
 or numbers that are not there. If the posting asks for something the CV does not have, leave it out.
@@ -178,20 +191,24 @@ irrelevant details.
 - Keep it to one page worth of content."""
 
 
+# Makes texts easy to compare: small letters, no spaces.
 def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9ğüşıöç+#.]", "", s.lower())
 
 
+# Finds skills in the new CV that are not in the old one. The app shows a warning.
 def unverified_skills(skills: list[str], cv_text: str) -> list[str]:
     """Skills in the tailored CV that never appear in the original CV text (possible invention)."""
     original = _norm(cv_text)
     return [s for s in skills if _norm(s) and _norm(s) not in original]
 
 
+# Cleans a list: keeps only texts that are not empty.
 def _strs(items) -> list[str]:
     return [str(i).strip() for i in (items or []) if str(i).strip()]
 
 
+# Rewrites the CV for one posting.
 def tailor_cv(llm: LLMProvider, app: Application, cv_text: str, language: Language) -> dict:
     prompt = (
         f"{_posting_block(app)}\n\n{_cv_block(cv_text)}\n\n"
@@ -235,5 +252,6 @@ def tailor_cv(llm: LLMProvider, app: Application, cv_text: str, language: Langua
             if isinstance(c, dict) and c.get("change")
         ][:8],
     }
+    # The check for made-up skills is done by code, after the AI answers.
     content["warnings"] = unverified_skills(content["skills"], cv_text)
     return content

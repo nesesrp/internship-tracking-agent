@@ -1,3 +1,4 @@
+# Endpoints for the CV: upload, match with a posting and tailored CV.
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,14 +11,17 @@ from app.llm import LLMProvider, LLMUnavailable, get_llm
 from app.models import Application, CvMatch, Resume, TailoredCv, User
 from app.schemas import CvMatchOut, CvOut, CvTextIn, LanguageRequest, TailoredCvOut
 
+# Group of the CV endpoints.
 router = APIRouter(tags=["cv"])
 
 
 # ---------------------------------------------------------------- the user's CV
+# The saved CV of the user, or None.
 def _resume(user: User, db: Session) -> Resume | None:
     return db.scalar(select(Resume).where(Resume.user_id == user.id))
 
 
+# Each user has one CV. A new one replaces the old one.
 def _save_resume(user: User, db: Session, text: str, filename: str | None) -> Resume:
     resume = _resume(user, db) or Resume(user_id=user.id)
     resume.text = text
@@ -28,6 +32,7 @@ def _save_resume(user: User, db: Session, text: str, filename: str | None) -> Re
     return resume
 
 
+# Show the saved CV text.
 @router.get("/profile/cv", response_model=CvOut)
 def get_cv(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     resume = _resume(user, db)
@@ -36,12 +41,14 @@ def get_cv(user: User = Depends(get_current_user), db: Session = Depends(get_db)
     return resume
 
 
+# Save a CV that was pasted as text.
 @router.put("/profile/cv", response_model=CvOut)
 def save_cv_text(data: CvTextIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Save pasted CV text."""
     return _save_resume(user, db, data.text.strip(), None)
 
 
+# Save a CV from a PDF file.
 @router.post("/profile/cv/upload", response_model=CvOut)
 async def upload_cv(
     file: UploadFile = File(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)
@@ -55,6 +62,7 @@ async def upload_cv(
     return _save_resume(user, db, text, file.filename)
 
 
+# Delete the CV.
 @router.delete("/profile/cv", status_code=status.HTTP_204_NO_CONTENT)
 def delete_cv(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     resume = _resume(user, db)
@@ -65,6 +73,7 @@ def delete_cv(user: User = Depends(get_current_user), db: Session = Depends(get_
 
 
 # ---------------------------------------------------------------- per application
+# The application must belong to the user.
 def _owned(app_id: int, user: User, db: Session) -> Application:
     application = db.get(Application, app_id)
     if application is None or application.user_id != user.id:
@@ -72,6 +81,7 @@ def _owned(app_id: int, user: User, db: Session) -> Application:
     return application
 
 
+# Match and tailored CV need a saved CV first.
 def _require_cv(user: User, db: Session) -> Resume:
     resume = _resume(user, db)
     if resume is None:
@@ -79,20 +89,24 @@ def _require_cv(user: User, db: Session) -> Resume:
     return resume
 
 
+# These two functions prepare the results for the app.
 def _match_out(m: CvMatch) -> CvMatchOut:
     return CvMatchOut(id=m.id, application_id=m.application_id, score=m.score, created_at=m.created_at, **m.content)
 
 
+# Prepares the tailored CV for the app.
 def _tailored_out(t: TailoredCv) -> TailoredCvOut:
     return TailoredCvOut(id=t.id, application_id=t.application_id, language=t.language, created_at=t.created_at, **t.content)
 
 
+# The newest saved result for an application.
 def _latest(model, app_id: int, db: Session):
     return db.scalars(
         select(model).where(model.application_id == app_id).order_by(model.created_at.desc(), model.id.desc())
     ).first()
 
 
+# Get the last saved match. The AI is not called.
 @router.get("/applications/{app_id}/cv-match", response_model=CvMatchOut)
 def latest_match(app_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _owned(app_id, user, db)
@@ -102,6 +116,7 @@ def latest_match(app_id: int, user: User = Depends(get_current_user), db: Sessio
     return _match_out(match)
 
 
+# Compare the CV with the posting and save the result.
 @router.post("/applications/{app_id}/cv-match", response_model=CvMatchOut, status_code=status.HTTP_201_CREATED)
 def create_match(
     app_id: int,
@@ -123,6 +138,7 @@ def create_match(
     return _match_out(match)
 
 
+# Get the last tailored CV.
 @router.get("/applications/{app_id}/tailored-cv", response_model=TailoredCvOut)
 def latest_tailored(app_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _owned(app_id, user, db)
@@ -132,6 +148,7 @@ def latest_tailored(app_id: int, user: User = Depends(get_current_user), db: Ses
     return _tailored_out(tailored)
 
 
+# Create a CV for this posting and save it.
 @router.post("/applications/{app_id}/tailored-cv", response_model=TailoredCvOut, status_code=status.HTTP_201_CREATED)
 def create_tailored(
     app_id: int,

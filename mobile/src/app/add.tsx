@@ -1,3 +1,4 @@
+// Form for adding a new posting.
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,8 +11,11 @@ import { isIsoDate } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { Stage } from '@/lib/types';
 
+// The form screen.
 export default function AddApplication() {
+  // Used to go to another screen.
   const router = useRouter();
+  // One state for each field of the form.
   const [company, setCompany] = useState('');
   const [position, setPosition] = useState('');
   const [source, setSource] = useState('');
@@ -23,12 +27,15 @@ export default function AddApplication() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Checks the form, sends it to the backend and goes back to the board.
   async function save() {
     setError(null);
+    // Company and position must be filled in.
     if (!company.trim() || !position.trim()) return setError('Company and position are required.');
     if (deadline && !isIsoDate(deadline)) return setError('Deadline must look like 2026-12-31.');
     setSaving(true);
     try {
+      // Empty fields are sent as null.
       await api.createApplication({
         company: company.trim(),
         position: position.trim(),
@@ -47,6 +54,7 @@ export default function AddApplication() {
     }
   }
 
+  // What the user sees.
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen
@@ -103,6 +111,7 @@ export default function AddApplication() {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 14, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', gap: 12 },

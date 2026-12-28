@@ -1,3 +1,4 @@
+// Chat screen of the assistant.
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,11 +18,13 @@ import { api } from '@/lib/api';
 import { colors } from '@/lib/theme';
 import type { ChatMessage, Suggestion } from '@/lib/types';
 
+// The list can show three things: a message, a suggestion card or an error.
 type Item =
   | { id: string; kind: 'message'; message: ChatMessage }
   | { id: string; kind: 'suggestion'; suggestion: Suggestion }
   | { id: string; kind: 'error'; text: string };
 
+// Example messages. The user can tap one instead of typing.
 const EXAMPLES = [
   'Which of my applications have a deadline this week?',
   'Kuzey Teknoloji invited me to an interview on 29 December at 14:00',
@@ -29,6 +32,7 @@ const EXAMPLES = [
   'How many applications do I have, and in which stages?',
 ];
 
+// The first message. It is written here, not by the AI.
 const WELCOME: ChatMessage = {
   role: 'assistant',
   content:
@@ -36,12 +40,17 @@ const WELCOME: ChatMessage = {
     "or tell me what happened and I'll suggest updates for you to approve.",
 };
 
+// The chat screen.
 export default function ChatScreen() {
+  // Empty space at the bottom of the phone.
   const insets = useSafeAreaInsets();
+  // Everything in the chat list.
   const [items, setItems] = useState<Item[]>([{ id: 'welcome', kind: 'message', message: WELCOME }]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // Used to scroll to the last message.
   const listRef = useRef<FlatList<Item>>(null);
+  // Gives each message its own number.
   const nextId = useRef(0);
   const id = () => String(++nextId.current);
 
@@ -60,11 +69,14 @@ export default function ChatScreen() {
       .catch(() => {});
   }, []);
 
+  // Sends the message to the backend and shows the answer.
   async function send(text: string) {
+    // Do nothing if the message is empty or another one is being sent.
     const content = text.trim();
     if (!content || sending) return;
     setInput('');
 
+    // Show the user's message at once, before the answer comes.
     const userItem: Item = { id: id(), kind: 'message', message: { role: 'user', content } };
     const next = [...items, userItem];
     setItems(next);
@@ -77,10 +89,12 @@ export default function ChatScreen() {
       .slice(-20);
 
     try {
+      // The backend asks the AI. This can take a few seconds.
       const res = await api.chat(history);
       setItems((prev) => [
         ...prev,
         { id: id(), kind: 'message', message: { role: 'assistant', content: res.reply || '…' } },
+        // If the AI suggested a change, show it as a card with Approve and Reject.
         ...res.suggestions.map((s) => ({ id: `s${s.id}`, kind: 'suggestion' as const, suggestion: s })),
       ]);
     } catch (e) {
@@ -93,8 +107,10 @@ export default function ChatScreen() {
     }
   }
 
+  // Show the examples only before the first message.
   const showExamples = items.filter((i) => i.kind === 'message').length === 1;
 
+  // What the user sees.
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -110,6 +126,7 @@ export default function ChatScreen() {
         renderItem={({ item }) => {
           if (item.kind === 'suggestion') return <SuggestionCard suggestion={item.suggestion} />;
           if (item.kind === 'error') return <Text style={styles.error}>⚠️ {item.text}</Text>;
+          // The user's messages and the assistant's messages have different colours.
           const mine = item.message.role === 'user';
           return (
             <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -119,6 +136,7 @@ export default function ChatScreen() {
         }}
         ListFooterComponent={
           <>
+            {/* Shown while waiting for the AI. */}
             {sending && (
               <View style={[styles.bubble, styles.theirs, styles.typing]}>
                 <ActivityIndicator size="small" color={colors.muted} />
@@ -139,6 +157,7 @@ export default function ChatScreen() {
         }
       />
 
+      {/* The text box and the send button. */}
       <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <TextInput
           style={styles.input}
@@ -162,6 +181,7 @@ export default function ChatScreen() {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   list: { padding: 16, gap: 10, maxWidth: 720, width: '100%', alignSelf: 'center' },

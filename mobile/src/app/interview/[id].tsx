@@ -1,3 +1,4 @@
+// Interview preparation for one application.
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { formatDateTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import type { Application, InterviewPrep, InterviewQuestion, QuestionCategory } from '@/lib/types';
 
+// Name and icon of each question type.
 const CATEGORY: Record<QuestionCategory, { label: string; icon: string }> = {
   technical: { label: 'Technical', icon: '💻' },
   behavioral: { label: 'Behavioral', icon: '🤝' },
@@ -15,19 +17,25 @@ const CATEGORY: Record<QuestionCategory, { label: string; icon: string }> = {
   role: { label: 'Role & motivation', icon: '🎯' },
   company: { label: 'Company', icon: '🏢' },
 };
+// Order of the question types on the screen.
 const ORDER: QuestionCategory[] = ['technical', 'behavioral', 'cv', 'role', 'company'];
 
+// The interview preparation screen.
 export default function InterviewPrepScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // The number comes as text, so turn it into a real number.
   const appId = Number(id);
   const [app, setApp] = useState<Application | null>(null);
   const [prep, setPrep] = useState<InterviewPrep | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  // Language of the AI answers.
   const language = 'en'; // the app is English; AI output too, whatever the posting's language
   const [error, setError] = useState<string | null>(null);
+  // Numbers of the questions the user has practised.
   const [practiced, setPracticed] = useState<Set<number>>(new Set());
 
+  // Get the application and the saved questions, if there are any.
   useEffect(() => {
     Promise.all([api.getApplication(appId), api.interviewPrep(appId)])
       .then(([a, p]) => {
@@ -38,6 +46,7 @@ export default function InterviewPrepScreen() {
       .finally(() => setLoading(false));
   }, [appId]);
 
+  // Asks the backend for new questions. The AI writes them.
   async function generate() {
     setGenerating(true);
     setError(null);
@@ -51,8 +60,10 @@ export default function InterviewPrepScreen() {
     }
   }
 
+  // Marks a question as practised, or removes the mark.
   function togglePracticed(index: number) {
     setPracticed((prev) => {
+      // Make a copy, change it and save it.
       const next = new Set(prev);
       next.has(index) ? next.delete(index) : next.add(index);
       return next;
@@ -63,6 +74,7 @@ export default function InterviewPrepScreen() {
   if (!app) return <Text style={styles.error}>{error}</Text>;
 
 
+  // What the user sees.
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: `${app.company} · Interview prep` }} />
@@ -110,7 +122,9 @@ export default function InterviewPrepScreen() {
             </View>
           )}
 
+          {/* Questions are shown in groups by type. */}
           {ORDER.map((cat) => {
+            // Questions of this type.
             const items = prep.questions
               .map((q, index) => ({ q, index }))
               .filter(({ q }) => q.category === cat);
@@ -154,6 +168,7 @@ export default function InterviewPrepScreen() {
   );
 }
 
+// One question. Tapping it shows why it is asked and how to answer.
 function QuestionCard({
   q,
   practiced,
@@ -164,6 +179,7 @@ function QuestionCard({
   onTogglePracticed: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // What the user sees.
   return (
     <View style={[styles.question, practiced && styles.questionDone]}>
       <Pressable onPress={() => setOpen(!open)} style={styles.questionHeader}>
@@ -185,6 +201,7 @@ function QuestionCard({
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 16, paddingBottom: 48, maxWidth: 720, width: '100%', alignSelf: 'center' },
   empty: { backgroundColor: colors.card, borderRadius: 16, padding: 20, gap: 14 },

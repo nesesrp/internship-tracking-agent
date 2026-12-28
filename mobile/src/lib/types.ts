@@ -1,7 +1,11 @@
+// Types of the data from the backend. TypeScript shows an error if a field name is wrong.
+// The five stages of an application.
 export type Stage = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
+// Order of the columns on the board.
 export const STAGES: Stage[] = ['saved', 'applied', 'interview', 'offer', 'rejected'];
 
+// The logged-in user.
 export interface User {
   id: number;
   email: string;
@@ -9,6 +13,7 @@ export interface User {
   created_at: string;
 }
 
+// Numbers on the profile screen.
 export interface ProfileStats {
   total: number;
   by_stage: Record<Stage, number>;
@@ -17,6 +22,7 @@ export interface ProfileStats {
   upcoming_interviews: number;
 }
 
+// Everything on the profile screen.
 export interface Profile {
   email: string;
   full_name: string | null;
@@ -31,6 +37,7 @@ export interface Profile {
   stats: ProfileStats;
 }
 
+// Fields of the profile that can be changed.
 export type ProfileUpdate = Partial<
   Pick<
     Profile,
@@ -43,6 +50,7 @@ export type ProfileUpdate = Partial<
   >
 >;
 
+// One application (one card).
 export interface Application {
   id: number;
   company: string;
@@ -60,11 +68,13 @@ export interface Application {
   updated_at: string;
 }
 
+// Data for adding or changing an application.
 export type ApplicationInput = Partial<Omit<Application, 'id' | 'created_at' | 'updated_at'>> & {
   company: string;
   position: string;
 };
 
+// One line of the timeline.
 export interface AppEvent {
   id: number;
   type: 'created' | 'stage_changed' | 'updated';
@@ -72,8 +82,10 @@ export interface AppEvent {
   created_at: string;
 }
 
+// The board: a list of cards for each stage.
 export type Board = Record<Stage, Application[]>;
 
+// A change suggested by the AI.
 export interface Suggestion {
   id: number;
   kind: 'create' | 'update';
@@ -86,18 +98,22 @@ export interface Suggestion {
   created_at: string;
 }
 
+// One chat message.
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 
+// Answer of the assistant with its suggestions.
 export interface ChatResponse {
   reply: string;
   suggestions: Suggestion[];
 }
 
+// The five types of questions.
 export type QuestionCategory = 'technical' | 'behavioral' | 'cv' | 'role' | 'company';
 
+// One interview question.
 export interface InterviewQuestion {
   category: QuestionCategory;
   question: string;
@@ -105,6 +121,7 @@ export interface InterviewQuestion {
   tip: string;
 }
 
+// All questions for one application.
 export interface InterviewPrep {
   id: number;
   application_id: number;
@@ -117,12 +134,14 @@ export interface InterviewPrep {
   created_at: string;
 }
 
+// The saved CV text.
 export interface Cv {
   filename: string | null;
   text: string;
   updated_at: string;
 }
 
+// One requirement of a posting.
 export interface Requirement {
   skill: string;
   importance: 'required' | 'nice_to_have';
@@ -131,6 +150,7 @@ export interface Requirement {
   how_to_close: string;
 }
 
+// Result of the CV match.
 export interface CvMatch {
   id: number;
   application_id: number;
@@ -141,6 +161,7 @@ export interface CvMatch {
   created_at: string;
 }
 
+// The CV rewritten for one posting.
 export interface TailoredCv {
   id: number;
   application_id: number;
@@ -159,6 +180,7 @@ export interface TailoredCv {
   created_at: string;
 }
 
+// One reminder.
 export interface Reminder {
   id: string;
   application_id: number;

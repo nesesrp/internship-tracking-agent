@@ -1,3 +1,4 @@
+# Tests for the profile, the statistics and the account.
 from datetime import datetime, timedelta, timezone
 
 from app.agent.assistant import profile_summary
@@ -6,6 +7,7 @@ from app.routers.profile import compute_stats
 from tests.conftest import register_and_login
 
 
+# A new user has an empty profile.
 def test_profile_starts_empty(client, auth_headers):
     r = client.get("/profile", headers=auth_headers)
     assert r.status_code == 200
@@ -18,6 +20,7 @@ def test_profile_starts_empty(client, auth_headers):
     assert body["stats"]["interview_rate"] is None
 
 
+# Fields that were not sent stay the same.
 def test_update_profile_only_changes_sent_fields(client, auth_headers):
     r = client.patch(
         "/profile",
@@ -40,15 +43,18 @@ def test_update_profile_only_changes_sent_fields(client, auth_headers):
     assert body["university"] == "Örnek Üniversitesi"  # untouched
 
 
+# Wrong values are refused.
 def test_profile_validation(client, auth_headers):
     assert client.patch("/profile", json={"graduation_year": 1800}, headers=auth_headers).status_code == 422
     assert client.patch("/profile", json={"target_roles": ["x"] * 11}, headers=auth_headers).status_code == 422
 
 
+# The profile needs a login.
 def test_profile_requires_login(client):
     assert client.get("/profile").status_code == 401
 
 
+# The interview rate and the numbers are correct.
 def test_stats_are_computed_in_code():
     now = datetime(2026, 12, 21, tzinfo=timezone.utc)
     apps = [
@@ -66,6 +72,7 @@ def test_stats_are_computed_in_code():
     assert stats.upcoming_interviews == 1
 
 
+# The profile shows the numbers and if there is a CV.
 def test_profile_stats_and_cv_flag(client, auth_headers):
     client.post("/applications", json={"company": "A", "position": "P", "stage": "applied"}, headers=auth_headers)
     client.post("/applications", json={"company": "B", "position": "P", "stage": "interview"}, headers=auth_headers)
@@ -76,6 +83,7 @@ def test_profile_stats_and_cv_flag(client, auth_headers):
     assert body["has_cv"] is True
 
 
+# The password can be changed with the current one.
 def test_change_password(client, auth_headers):
     r = client.post(
         "/auth/change-password",
@@ -95,6 +103,7 @@ def test_change_password(client, auth_headers):
     assert new.status_code == 200
 
 
+# Deleting the account deletes all its data.
 def test_delete_account_removes_all_data(client, auth_headers):
     other = register_and_login(client, email="other@example.com")
     client.post("/applications", json={"company": "A", "position": "P"}, headers=auth_headers)
@@ -114,6 +123,7 @@ def test_delete_account_removes_all_data(client, auth_headers):
     assert [a["company"] for a in client.get("/applications", headers=other).json()] == ["Kept"]
 
 
+# The profile is given to the assistant as short lines.
 def test_profile_summary_for_assistant():
     user = User(email="a@b.c", hashed_password="x")
     assert profile_summary(user) == ""
@@ -130,6 +140,7 @@ def test_profile_summary_for_assistant():
     assert "Preferred locations" not in text
 
 
+# The email can be changed with the password.
 def test_change_email(client, auth_headers):
     register_and_login(client, email="taken@example.com")
     bad_pw = client.post("/auth/change-email", json={"new_email": "new@example.com", "password": "nope-nope"}, headers=auth_headers)

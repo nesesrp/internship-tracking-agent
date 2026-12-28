@@ -1,3 +1,4 @@
+# Database tables. Each class is one table, and each field is one column (SQLAlchemy).
 import enum
 from datetime import date, datetime, timezone
 
@@ -7,10 +8,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+# The current time in UTC. Used for the created and updated times.
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# The five columns of the board.
 class Stage(str, enum.Enum):
     saved = "saved"
     applied = "applied"
@@ -19,23 +22,27 @@ class Stage(str, enum.Enum):
     rejected = "rejected"
 
 
+# Types of timeline entries.
 class EventType(str, enum.Enum):
     created = "created"
     stage_changed = "stage_changed"
     updated = "updated"
 
 
+# A suggestion can add a new application or change an existing one.
 class SuggestionKind(str, enum.Enum):
     create = "create"  # add a new application
     update = "update"  # change stage / dates / notes of an existing one
 
 
+# A suggestion waits (pending) until the user approves or rejects it.
 class SuggestionStatus(str, enum.Enum):
     pending = "pending"
     approved = "approved"
     rejected = "rejected"
 
 
+# Users. Only the hash of the password is kept.
 class User(Base):
     __tablename__ = "users"
 
@@ -45,11 +52,13 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    # cascade: when the user is deleted, the applications are deleted too.
     applications: Mapped[list["Application"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
     profile: Mapped["Profile | None"] = relationship(cascade="all, delete-orphan", uselist=False)
 
+# School and goals of the user. One profile for each user.
 class Profile(Base):
     """Extra details about the user. Kept in its own table so the users table stays unchanged."""
 
@@ -67,10 +76,12 @@ class Profile(Base):
     )
 
 
+# One card on the board.
 class Application(Base):
     __tablename__ = "applications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Connects the record to its owner.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
 
     company: Mapped[str] = mapped_column(String(255))
@@ -92,6 +103,7 @@ class Application(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="applications")
+    # These records belong to the card. They are deleted together with it.
     events: Mapped[list["ApplicationEvent"]] = relationship(
         back_populates="application",
         cascade="all, delete-orphan",
@@ -102,6 +114,7 @@ class Application(Base):
     tailored_cvs: Mapped[list["TailoredCv"]] = relationship(cascade="all, delete-orphan")
 
 
+# One line in the timeline of a card.
 class ApplicationEvent(Base):
     """Timeline entry for an application card (also feeds the agenda later)."""
 
@@ -116,6 +129,7 @@ class ApplicationEvent(Base):
     application: Mapped[Application] = relationship(back_populates="events")
 
 
+# A change the AI suggested. It waits here for the user's decision.
 class Suggestion(Base):
     """A change proposed by the AI agent. Nothing is applied until the user approves it."""
 
@@ -127,6 +141,7 @@ class Suggestion(Base):
         ForeignKey("applications.id", ondelete="CASCADE"), index=True
     )
     kind: Mapped[SuggestionKind] = mapped_column(Enum(SuggestionKind))
+    # The suggested change as JSON, for example the new stage and the interview date.
     payload: Mapped[dict] = mapped_column(JSON)
     reason: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[SuggestionStatus] = mapped_column(
@@ -138,6 +153,7 @@ class Suggestion(Base):
     application: Mapped[Application | None] = relationship()
 
 
+# The saved interview questions of an application.
 class InterviewPrep(Base):
     """AI-generated interview preparation for one application (latest one is shown)."""
 
@@ -153,6 +169,7 @@ class InterviewPrep(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+# The text of the user's CV. The PDF file is not saved.
 class Resume(Base):
     """The user's current CV as plain text (extracted from PDF or pasted)."""
 
@@ -167,6 +184,7 @@ class Resume(Base):
     )
 
 
+# Result of comparing the CV with a posting.
 class CvMatch(Base):
     """CV vs. job posting comparison. The AI judges each requirement; the score is computed in code."""
 
@@ -177,10 +195,12 @@ class CvMatch(Base):
         ForeignKey("applications.id", ondelete="CASCADE"), index=True
     )
     score: Mapped[int]
+    # The whole AI answer is saved as JSON, so the AI is not called again each time.
     content: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+# The CV rewritten for one posting.
 class TailoredCv(Base):
     """A CV rewritten for one posting. Only reorganises what is already in the user's CV."""
 

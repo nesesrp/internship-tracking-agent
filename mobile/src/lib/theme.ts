@@ -1,5 +1,7 @@
+// Colours of the app. A change here changes all screens.
 import type { Stage } from './types';
 
+// Main colours.
 export const colors = {
   bg: '#F5F6FA',
   card: '#FFFFFF',
@@ -10,6 +12,7 @@ export const colors = {
   danger: '#DC2626',
 };
 
+// Name and colours of each stage.
 export const stageInfo: Record<Stage, { label: string; color: string; bg: string }> = {
   saved: { label: 'Saved', color: '#475569', bg: '#E2E8F0' },
   applied: { label: 'Applied', color: '#1D4ED8', bg: '#DBEAFE' },

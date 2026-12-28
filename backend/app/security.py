@@ -1,3 +1,4 @@
+# Passwords and login tokens.
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -6,20 +7,24 @@ import jwt
 from app.config import settings
 
 
+# Turns the password into a bcrypt hash. The real password is never saved.
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
+# At login: compares the given password with the saved hash.
 def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode(), hashed.encode())
 
 
+# Makes a signed JWT token with the user id and an end time.
 def create_access_token(user_id: int) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     payload = {"sub": str(user_id), "exp": expire}
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
 
 
+# Reads the user id from a token. Returns None if the token is wrong or too old.
 def decode_access_token(token: str) -> int | None:
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])

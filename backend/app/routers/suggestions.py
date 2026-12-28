@@ -1,3 +1,4 @@
+# Approve and Reject. The suggestions of the AI become real changes only here.
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,19 +20,24 @@ from app.models import (
 from app.schemas import SuggestionOut
 from app.services import change_stage, log_event
 
+# Group of endpoints. All addresses in this file start with this prefix.
 router = APIRouter(prefix="/suggestions", tags=["agent"])
 
+# Names of the stages for the card text.
 STAGE_LABEL = {s.value: s.value.capitalize() for s in Stage}
 
 
+# Writes a date with the time, for the card text.
 def _fmt_dt(value: str) -> str:
     return datetime.fromisoformat(value).strftime("%d %b %Y %H:%M")
 
 
+# Writes a date without the time.
 def _fmt_d(value: str) -> str:
     return date.fromisoformat(value).strftime("%d %b %Y")
 
 
+# Makes the short text on the approval card.
 def describe(s: Suggestion) -> str:
     """Human-readable one-liner shown on the approval card."""
     p = s.payload
@@ -55,6 +61,7 @@ def describe(s: Suggestion) -> str:
     return " ".join(parts)
 
 
+# Prepares a suggestion for the app.
 def to_out(s: Suggestion) -> SuggestionOut:
     return SuggestionOut(
         id=s.id,
@@ -69,20 +76,24 @@ def to_out(s: Suggestion) -> SuggestionOut:
     )
 
 
+# Finds the suggestion. It must belong to the user and still be waiting.
 def _get_pending(suggestion_id: int, user: User, db: Session) -> Suggestion:
     s = db.get(Suggestion, suggestion_id)
     if s is None or s.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Suggestion not found")
+    # Already answered: error 409, so a change is never applied twice.
     if s.status != SuggestionStatus.pending:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Suggestion already {s.status.value}")
     return s
 
 
+# Makes the real change in the database after the user approves.
 def _apply(s: Suggestion, user: User, db: Session) -> Application:
     p = s.payload
     interview_at = datetime.fromisoformat(p["interview_at"]) if p.get("interview_at") else None
     deadline = date.fromisoformat(p["deadline"]) if p.get("deadline") else None
 
+    # Case 1: add a new application.
     if s.kind == SuggestionKind.create:
         app = Application(
             user_id=user.id,
@@ -102,6 +113,7 @@ def _apply(s: Suggestion, user: User, db: Session) -> Application:
         s.application_id = app.id
         return app
 
+    # Case 2: change an application that already exists.
     app = s.application
     if app is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The application no longer exists")
@@ -122,6 +134,7 @@ def _apply(s: Suggestion, user: User, db: Session) -> Application:
     return app
 
 
+# Lists the waiting suggestions.
 @router.get("", response_model=list[SuggestionOut])
 def list_suggestions(
     status_: SuggestionStatus | None = Query(SuggestionStatus.pending, alias="status"),
@@ -134,6 +147,7 @@ def list_suggestions(
     return [to_out(s) for s in db.scalars(query.order_by(Suggestion.created_at.desc()))]
 
 
+# The user tapped Approve: make the change and save it.
 @router.post("/{suggestion_id}/approve", response_model=SuggestionOut)
 def approve(suggestion_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     s = _get_pending(suggestion_id, user, db)
@@ -145,6 +159,7 @@ def approve(suggestion_id: int, user: User = Depends(get_current_user), db: Sess
     return to_out(s)
 
 
+# The user tapped Reject: only the status changes, the application stays the same.
 @router.post("/{suggestion_id}/reject", response_model=SuggestionOut)
 def reject(suggestion_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     s = _get_pending(suggestion_id, user, db)

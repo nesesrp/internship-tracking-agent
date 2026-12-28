@@ -1,3 +1,4 @@
+# Endpoints for interview preparation.
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,9 +10,11 @@ from app.llm import LLMProvider, LLMUnavailable, get_llm
 from app.models import Application, InterviewPrep, Resume, User
 from app.schemas import InterviewPrepOut, InterviewPrepRequest
 
+# Group of endpoints. All addresses in this file start with this prefix.
 router = APIRouter(prefix="/applications/{app_id}/interview-prep", tags=["interview prep"])
 
 
+# The application must belong to the user.
 def _owned(app_id: int, user: User, db: Session) -> Application:
     application = db.get(Application, app_id)
     if application is None or application.user_id != user.id:
@@ -19,6 +22,7 @@ def _owned(app_id: int, user: User, db: Session) -> Application:
     return application
 
 
+# Prepares the saved questions for the app.
 def _out(prep: InterviewPrep) -> InterviewPrepOut:
     return InterviewPrepOut(
         id=prep.id,
@@ -30,6 +34,7 @@ def _out(prep: InterviewPrep) -> InterviewPrepOut:
     )
 
 
+# Get the last saved preparation. The AI is not called.
 @router.get("", response_model=InterviewPrepOut)
 def latest_prep(app_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _owned(app_id, user, db)
@@ -43,6 +48,7 @@ def latest_prep(app_id: int, user: User = Depends(get_current_user), db: Session
     return _out(prep)
 
 
+# Create new questions with the AI and save them.
 @router.post("", response_model=InterviewPrepOut, status_code=status.HTTP_201_CREATED)
 def create_prep(
     app_id: int,
@@ -53,6 +59,7 @@ def create_prep(
 ):
     """Generate interview questions from the job posting (AI) and save them."""
     application = _owned(app_id, user, db)
+    # If there is a CV, the AI also asks about it.
     resume = db.scalar(select(Resume).where(Resume.user_id == user.id))
     content = generate_interview_questions(llm, application, data.language, resume.text if resume else None)
     if not content["questions"]:

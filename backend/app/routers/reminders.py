@@ -1,3 +1,4 @@
+# Endpoint for reminders. The phone takes this list and sets the notifications.
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -8,9 +9,11 @@ from app.models import User
 from app.reminders import build_reminders
 from app.schemas import ReminderOut
 
+# Group of endpoints. All addresses in this file start with this prefix.
 router = APIRouter(prefix="/reminders", tags=["reminders"])
 
 
+# The phone sends its time zone, so the hours are correct for the user.
 @router.get("", response_model=list[ReminderOut])
 def list_reminders(
     tz: str = Query("Europe/Istanbul", description="IANA time zone of the device, e.g. Europe/Istanbul"),
@@ -25,6 +28,7 @@ def list_reminders(
         zone = ZoneInfo(tz)
     except (ZoneInfoNotFoundError, ValueError):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Unknown time zone: {tz}")
+    # The times are calculated in app/reminders.py.
     return build_reminders(
         user.applications,
         now=datetime.now(timezone.utc),

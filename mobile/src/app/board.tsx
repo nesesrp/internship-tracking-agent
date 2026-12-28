@@ -1,3 +1,4 @@
+// Main screen: the Kanban board.
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -18,17 +19,23 @@ import { askPermission, fetchInbox, syncReminders } from '@/lib/notifications';
 import { colors, stageInfo } from '@/lib/theme';
 import { STAGES, type Application, type Board } from '@/lib/types';
 
+// The app asks for the notification permission only once.
 let askedForNotifications = false;
 
+// The board screen.
 export default function BoardScreen() {
+  // Used to go to another screen.
   const router = useRouter();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
+  // The cards from the backend, grouped by stage.
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Number on the bell icon.
   const [unread, setUnread] = useState(0);
 
+  // Gets the board from the backend and updates the reminders on the phone.
   const load = useCallback(async () => {
     try {
       setBoard(await api.board());
@@ -54,15 +61,19 @@ export default function BoardScreen() {
     }, [load]),
   );
 
+  // Pull down to refresh.
   async function onRefresh() {
     setRefreshing(true);
     await load();
     setRefreshing(false);
   }
 
+  // Width of one column. The next column can be seen a little.
   const columnWidth = Math.min(300, width * 0.8);
+  // Number of all applications.
   const total = board ? STAGES.reduce((n, s) => n + board[s].length, 0) : 0;
 
+  // What the user sees.
   return (
     <View style={styles.container}>
       <Stack.Screen
@@ -108,8 +119,11 @@ export default function BoardScreen() {
           snapToInterval={columnWidth + 12}
           decelerationRate="fast"
         >
+          {/* One column for each stage. */}
           {STAGES.map((stage) => {
+            // Name and colours of this stage.
             const info = stageInfo[stage];
+            // Cards in this column.
             const items = board[stage];
             return (
               <View key={stage} style={[styles.column, { width: columnWidth }]}>
@@ -123,6 +137,7 @@ export default function BoardScreen() {
                   refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
                 >
                   {items.length === 0 && <Text style={styles.empty}>No applications</Text>}
+                  {/* One card for each application. */}
                   {items.map((a) => (
                     <Card key={a.id} app={a} onPress={() => router.push(`/application/${a.id}`)} />
                   ))}
@@ -133,6 +148,7 @@ export default function BoardScreen() {
         </ScrollView>
       )}
 
+      {/* The two buttons at the bottom: Assistant and Add posting. */}
       <View style={styles.fabRow}>
         <Pressable style={[styles.fab, styles.fabSecondary]} onPress={() => router.push('/chat')}>
           <Text style={[styles.fabText, { color: colors.primary }]}>🤖 Assistant</Text>
@@ -145,8 +161,11 @@ export default function BoardScreen() {
   );
 }
 
+// One card on the board. Tapping it opens the details.
 function Card({ app, onPress }: { app: Application; onPress: () => void }) {
+  // Days left until the deadline.
   const left = app.deadline ? daysUntil(app.deadline) : null;
+  // What the user sees.
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
       <Text style={styles.company}>{app.company}</Text>
@@ -158,6 +177,7 @@ function Card({ app, onPress }: { app: Application; onPress: () => void }) {
       {app.interview_at && (
         <Text style={styles.interview}>🗓 Interview {formatDate(app.interview_at)}</Text>
       )}
+      {/* The deadline is shown only for Saved cards. It turns red in the last 3 days. */}
       {left !== null && app.stage === 'saved' && (
         <Text style={[styles.deadline, left <= 3 && { color: colors.danger }]}>
           ⏰ {left < 0 ? 'Deadline passed' : left === 0 ? 'Deadline today' : `${left} days left`}
@@ -167,6 +187,7 @@ function Card({ app, onPress }: { app: Application; onPress: () => void }) {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   headerLink: { color: colors.primary, fontWeight: '600', fontSize: 15 },

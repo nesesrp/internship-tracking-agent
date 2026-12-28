@@ -5,10 +5,13 @@ from typing import Literal
 from app.llm import LLMProvider
 from app.models import Application
 
+# Allowed languages for the AI answer.
 Language = Literal["tr", "en"]
 
+# The five types of questions.
 CATEGORIES = ["technical", "behavioral", "cv", "role", "company"]
 
+# The answer of the AI must have exactly these fields.
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -43,15 +46,18 @@ SCHEMA = {
     "required": ["summary", "focus_topics", "questions", "questions_to_ask"],
 }
 
+# The instructions for the AI.
 SYSTEM = """You are an experienced career coach preparing a university student for an internship or \
 entry-level job interview. Base everything on the job posting you are given: name the actual skills, \
 tools and responsibilities it mentions. Do not invent facts about the company that are not in the posting. \
 Questions must be realistic for a student / junior candidate. Tips should be concrete (e.g. use the \
 STAR method for behavioral questions, mention a course or personal project)."""
 
+# Name of the language in the prompt.
 LANGUAGE_NAME = {"tr": "Turkish", "en": "English"}
 
 
+# Writes the request: company, position, posting text, CV and the number of questions.
 def build_prompt(app: Application, language: Language, cv_text: str | None = None) -> str:
     posting = (app.description or "").strip()
     lines = [
@@ -66,6 +72,7 @@ def build_prompt(app: Application, language: Language, cv_text: str | None = Non
         lines.append(
             "There is no posting text. Use only the position title and keep questions typical for this role."
         )
+    # With a CV: 12 questions, 2 of them about the CV. Without a CV: 10 questions.
     if cv_text:
         lines.append(f'Candidate CV:\n"""\n{cv_text[:8000]}\n"""')
         mix = (
@@ -81,6 +88,7 @@ def build_prompt(app: Application, language: Language, cv_text: str | None = Non
     return "\n".join(lines)
 
 
+# Checks the answer: questions with a missing part are removed.
 def _clean(data: dict) -> dict:
     """Keep only well-formed items so the app never shows broken cards."""
     questions = [
@@ -99,6 +107,7 @@ def _clean(data: dict) -> dict:
     }
 
 
+# Main function: prompt → AI → check.
 def generate_interview_questions(
     llm: LLMProvider, app: Application, language: Language, cv_text: str | None = None
 ) -> dict:

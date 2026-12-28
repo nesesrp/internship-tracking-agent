@@ -10,9 +10,11 @@ from app.main import app as fastapi_app
 from tests.conftest import register_and_login
 
 
+# A fake AI. It gives the same answer every time, so the tests are free and stable.
 class FakeLLM:
     """Calls the given tools in order, then returns a fixed reply."""
 
+    # Which tools to call and what to answer.
     def __init__(self, calls=(), reply="ok"):
         self.calls = list(calls)
         self.reply = reply
@@ -20,6 +22,7 @@ class FakeLLM:
         self.history = None
         self.system = None
 
+    # Does the same job as the real run function, but without the internet.
     def run(self, system, history, tools, execute_tool):
         self.system, self.history = system, history
         for name, args in self.calls:
@@ -27,8 +30,10 @@ class FakeLLM:
         return self.reply
 
 
+# Puts the fake AI in place of Gemini.
 @pytest.fixture()
 def use_llm():
+    # The test gives its own fake AI here.
     def _use(fake):
         fastapi_app.dependency_overrides[get_llm] = lambda: fake
         return fake
@@ -37,15 +42,18 @@ def use_llm():
     fastapi_app.dependency_overrides.pop(get_llm, None)
 
 
+# Helper: sends a chat message.
 def chat(client, headers, text="hi"):
     return client.post("/agent/chat", json={"messages": [{"role": "user", "content": text}]}, headers=headers)
 
 
+# Helper: adds an application.
 def add(client, headers, **body):
     r = client.post("/applications", json={"company": "Nova", "position": "Intern", **body}, headers=headers)
     return r.json()
 
 
+# Without an AI key the chat gives error 503.
 def test_without_api_key_returns_503(client, auth_headers, monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", None)
     r = chat(client, auth_headers)
@@ -55,6 +63,7 @@ def test_without_api_key_returns_503(client, auth_headers, monkeypatch):
     assert client.get("/applications/board", headers=auth_headers).status_code == 200
 
 
+# The answer comes back and the prompt is sent to the AI.
 def test_reply_and_system_prompt(client, auth_headers, use_llm):
     fake = use_llm(FakeLLM(reply="Merhaba!"))
     r = chat(client, auth_headers, "selam")
@@ -64,6 +73,7 @@ def test_reply_and_system_prompt(client, auth_headers, use_llm):
     assert fake.history[-1].content == "selam"
 
 
+# The tools show only the data of the logged-in user.
 def test_read_tools_only_see_own_data(client, auth_headers, use_llm):
     add(client, auth_headers, company="Nova", stage="applied")
     other = register_and_login(client, "other@example.com")
@@ -76,6 +86,7 @@ def test_read_tools_only_see_own_data(client, auth_headers, use_llm):
     assert stats["total"] == 1 and stats["by_stage"]["applied"] == 1
 
 
+# The tool finds the coming dates.
 def test_upcoming_dates(client, auth_headers, use_llm):
     soon = (date.today() + timedelta(days=3)).isoformat()
     later = (date.today() + timedelta(days=60)).isoformat()
@@ -92,6 +103,7 @@ def test_upcoming_dates(client, auth_headers, use_llm):
     }
 
 
+# The main idea of the project: nothing changes before the user approves.
 def test_proposal_is_not_applied_until_approved(client, auth_headers, use_llm):
     app = add(client, auth_headers, stage="applied")
     use_llm(
@@ -132,6 +144,7 @@ def test_proposal_is_not_applied_until_approved(client, auth_headers, use_llm):
     assert client.post(f"/suggestions/{suggestion['id']}/approve", headers=auth_headers).status_code == 409
 
 
+# After Reject, the application stays the same.
 def test_reject_keeps_application_unchanged(client, auth_headers, use_llm):
     app = add(client, auth_headers)
     use_llm(FakeLLM(calls=[("propose_application_update", {"application_id": app["id"], "stage": "rejected", "reason": "x"})]))
@@ -141,6 +154,7 @@ def test_reject_keeps_application_unchanged(client, auth_headers, use_llm):
     assert client.get("/suggestions", headers=auth_headers).json() == []
 
 
+# A new application can be suggested and approved.
 def test_propose_new_application(client, auth_headers, use_llm):
     use_llm(
         FakeLLM(
@@ -162,6 +176,7 @@ def test_propose_new_application(client, auth_headers, use_llm):
     assert apps[0]["applied_on"] == date.today().isoformat()
 
 
+# If the AI makes up a position, the code refuses it.
 def test_made_up_position_is_refused(client, auth_headers, use_llm):
     fake = use_llm(
         FakeLLM(
@@ -178,6 +193,7 @@ def test_made_up_position_is_refused(client, auth_headers, use_llm):
     assert s["summary"] == "Add İç Denetim Stajyeri at Aselsan as Offer"
 
 
+# The agent cannot change another user's data.
 def test_agent_cannot_touch_other_users_applications(client, auth_headers, use_llm):
     other = register_and_login(client, "other@example.com")
     foreign = add(client, other, company="Secret Corp")
@@ -194,6 +210,7 @@ def test_agent_cannot_touch_other_users_applications(client, auth_headers, use_l
     assert r.json()["suggestions"] == []
 
 
+# Wrong values are sent back to the AI as an error.
 def test_invalid_proposal_values_return_error_to_model(client, auth_headers, use_llm):
     app = add(client, auth_headers)
     fake = use_llm(
@@ -204,6 +221,7 @@ def test_invalid_proposal_values_return_error_to_model(client, auth_headers, use
     assert r.json()["suggestions"] == []
 
 
+# The last message must be from the user.
 def test_conversation_must_end_with_user(client, auth_headers, use_llm):
     use_llm(FakeLLM())
     r = client.post(
@@ -214,6 +232,7 @@ def test_conversation_must_end_with_user(client, auth_headers, use_llm):
     assert r.status_code == 422
 
 
+# The assistant can read the saved interview questions.
 def test_get_interview_prep_tool(client, auth_headers, use_llm):
     app = add(client, auth_headers, stage="interview")
     fake = use_llm(FakeLLM(calls=[("get_interview_prep", {"application_id": app["id"]})]))

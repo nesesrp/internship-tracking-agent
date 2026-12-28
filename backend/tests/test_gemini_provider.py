@@ -5,12 +5,14 @@ from google.genai import types
 from app.llm import ChatTurn, GeminiProvider, ToolSpec
 
 
+# Helper: builds an answer like the ones Gemini sends.
 def _response(*parts):
     return types.GenerateContentResponse(
         candidates=[types.Candidate(content=types.Content(role="model", parts=list(parts)))]
     )
 
 
+# The result of a tool is sent back to the AI.
 def test_tool_loop_sends_results_back(monkeypatch):
     provider = GeminiProvider(api_key="test-key", model="test-model")
     sent = []
@@ -21,6 +23,7 @@ def test_tool_loop_sends_results_back(monkeypatch):
         ]
     )
 
+    # Takes the place of the real Gemini request.
     def fake_generate(*, model, contents, config):
         sent.append(list(contents))
         assert config.automatic_function_calling.disable is True
@@ -31,6 +34,7 @@ def test_tool_loop_sends_results_back(monkeypatch):
 
     executed = []
 
+    # A simple tool for the test.
     def execute(name, args):
         executed.append((name, args))
         return {"total": 3}
@@ -50,10 +54,12 @@ def test_tool_loop_sends_results_back(monkeypatch):
     assert fr.name == "application_stats" and fr.id == "c1" and fr.response == {"total": 3}
 
 
+# The JSON format is sent with the request.
 def test_generate_json_uses_schema(monkeypatch):
     provider = GeminiProvider(api_key="test-key", model="test-model")
     seen = {}
 
+    # Returns a fixed JSON answer.
     def fake_generate(*, model, contents, config):
         seen["mime"] = config.response_mime_type
         seen["schema"] = config.response_json_schema
@@ -65,12 +71,14 @@ def test_generate_json_uses_schema(monkeypatch):
     assert seen == {"mime": "application/json", "schema": schema}
 
 
+# If the main model is busy, the next model is tried.
 def test_falls_back_when_model_overloaded(monkeypatch):
     from google.genai import errors
 
     provider = GeminiProvider(api_key="test-key", model="busy-model", fallbacks=["backup-model"])
     tried = []
 
+    # The first model is busy, the second one answers.
     def fake_generate(*, model, contents, config):
         tried.append(model)
         if model == "busy-model":

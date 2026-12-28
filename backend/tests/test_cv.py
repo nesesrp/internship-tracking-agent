@@ -1,3 +1,4 @@
+# Tests for the CV: upload, score and tailored CV.
 import pytest
 
 from app.agent.cv import compute_score, unverified_skills
@@ -5,6 +6,7 @@ from app.llm import get_llm
 from app.main import app as fastapi_app
 from tests.conftest import register_and_login
 
+# Example CV for the tests.
 CV_TEXT = (
     "Ayse Yilmaz - ayse@example.com - Istanbul\n"
     "Computer Engineering student, 3rd year.\n"
@@ -14,6 +16,7 @@ CV_TEXT = (
 )
 
 
+# Helper: makes a small PDF for the tests.
 def make_pdf(text: str) -> bytes:
     """A tiny one-page PDF with real text, built by hand (no extra libraries)."""
     stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
@@ -37,18 +40,23 @@ def make_pdf(text: str) -> bytes:
     return bytes(out)
 
 
+# A fake AI with fixed answers.
 class FakeLLM:
+    # The fixed answer.
     def __init__(self, output):
         self.output = output
         self.prompt = None
 
+    # Returns the fixed answer, not a real AI answer.
     def generate_json(self, system, prompt, schema):
         self.prompt = prompt
         return self.output
 
 
+# Puts the fake AI in place of Gemini.
 @pytest.fixture()
 def use_llm():
+    # The test gives its own fake AI here.
     def _use(fake):
         fastapi_app.dependency_overrides[get_llm] = lambda: fake
         return fake
@@ -57,16 +65,19 @@ def use_llm():
     fastapi_app.dependency_overrides.pop(get_llm, None)
 
 
+# Helpers: add an application and save a CV.
 def add_app(client, headers):
     body = {"company": "Nova", "position": "Backend Intern", "description": "Python, FastAPI, Docker, SQL required."}
     return client.post("/applications", json=body, headers=headers).json()
 
 
+# Helper: saves the example CV.
 def save_cv(client, headers, text=CV_TEXT):
     return client.put("/profile/cv", json={"text": text}, headers=headers)
 
 
 # ---------------------------------------------------------------- upload
+# A pasted CV is saved.
 def test_paste_and_get_cv(client, auth_headers):
     assert client.get("/profile/cv", headers=auth_headers).status_code == 404
     assert save_cv(client, auth_headers).status_code == 200
@@ -74,6 +85,7 @@ def test_paste_and_get_cv(client, auth_headers):
     assert cv["text"].startswith("Ayse Yilmaz") and cv["filename"] is None
 
 
+# The text is read from a PDF.
 def test_upload_pdf_extracts_text(client, auth_headers):
     pdf = make_pdf("Mehmet Demir Python developer with FastAPI and PostgreSQL experience in student projects")
     r = client.post("/profile/cv/upload", files={"file": ("cv.pdf", pdf, "application/pdf")}, headers=auth_headers)
@@ -82,6 +94,7 @@ def test_upload_pdf_extracts_text(client, auth_headers):
     assert r.json()["filename"] == "cv.pdf"
 
 
+# A new CV replaces the old one.
 def test_upload_txt_replaces_previous(client, auth_headers):
     save_cv(client, auth_headers)
     txt = ("New CV text " * 10).encode()
@@ -90,6 +103,7 @@ def test_upload_txt_replaces_previous(client, auth_headers):
     assert client.get("/profile/cv", headers=auth_headers).json()["text"].startswith("New CV text")
 
 
+# Files that cannot be read are refused.
 def test_bad_files_rejected(client, auth_headers):
     r = client.post("/profile/cv/upload", files={"file": ("cv.docx", b"xx", "application/octet-stream")}, headers=auth_headers)
     assert r.status_code == 422
@@ -99,6 +113,7 @@ def test_bad_files_rejected(client, auth_headers):
     assert r.status_code == 422
 
 
+# The CV can be deleted.
 def test_delete_cv(client, auth_headers):
     save_cv(client, auth_headers)
     assert client.delete("/profile/cv", headers=auth_headers).status_code == 204
@@ -106,6 +121,7 @@ def test_delete_cv(client, auth_headers):
 
 
 # ---------------------------------------------------------------- match_cv
+# The score rule gives the expected number.
 def test_score_is_computed_in_code():
     reqs = [
         {"importance": "required", "in_cv": True},
@@ -116,12 +132,14 @@ def test_score_is_computed_in_code():
     assert compute_score([]) == 0
 
 
+# Without a CV there is no match.
 def test_match_needs_cv(client, auth_headers, use_llm):
     app = add_app(client, auth_headers)
     use_llm(FakeLLM({}))
     assert client.post(f"/applications/{app['id']}/cv-match", json={}, headers=auth_headers).status_code == 409
 
 
+# The whole match: AI answer, score and saved result.
 def test_match_flow(client, auth_headers, use_llm):
     app = add_app(client, auth_headers)
     save_cv(client, auth_headers)
@@ -163,10 +181,12 @@ TAILORED = {
 }
 
 
+# A skill that is not in the old CV is found.
 def test_unverified_skills_detects_invention():
     assert unverified_skills(["Python", "Docker", "fast api"], CV_TEXT) == ["Docker"]
 
 
+# The whole tailored CV process.
 def test_tailored_cv_flow(client, auth_headers, use_llm):
     app = add_app(client, auth_headers)
     save_cv(client, auth_headers)
@@ -180,6 +200,7 @@ def test_tailored_cv_flow(client, auth_headers, use_llm):
     assert client.get(f"/applications/{app['id']}/tailored-cv", headers=auth_headers).json()["id"] == t["id"]
 
 
+# Other users cannot see the results.
 def test_cv_endpoints_are_private(client, auth_headers, use_llm):
     app = add_app(client, auth_headers)
     save_cv(client, auth_headers)
@@ -189,6 +210,7 @@ def test_cv_endpoints_are_private(client, auth_headers, use_llm):
     assert client.post(f"/applications/{app['id']}/tailored-cv", json={}, headers=other).status_code == 404
 
 
+# The CV is sent to the AI for interview questions.
 def test_interview_prep_uses_cv(client, auth_headers, use_llm):
     app = add_app(client, auth_headers)
     save_cv(client, auth_headers)

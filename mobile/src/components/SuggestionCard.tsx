@@ -1,3 +1,4 @@
+// Card for a suggestion of the AI, with Approve and Reject buttons.
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -5,6 +6,7 @@ import { api } from '@/lib/api';
 import { colors } from '@/lib/theme';
 import type { Suggestion } from '@/lib/types';
 
+// The suggestion to show.
 interface Props {
   suggestion: Suggestion;
   onResolved?: (s: Suggestion) => void;
@@ -12,10 +14,12 @@ interface Props {
 
 /** Agent suggestion: nothing changes until the user taps Approve. */
 export function SuggestionCard({ suggestion, onResolved }: Props) {
+  // The suggestion as it is now. It changes after Approve or Reject.
   const [current, setCurrent] = useState(suggestion);
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Sends the user's decision to the backend. The change is made there.
   async function resolve(action: 'approve' | 'reject') {
     setBusy(action);
     setError(null);
@@ -33,12 +37,14 @@ export function SuggestionCard({ suggestion, onResolved }: Props) {
     }
   }
 
+  // What the user sees.
   return (
     <View style={styles.card}>
       <Text style={styles.title}>🤖 Agent suggestion</Text>
       <Text style={styles.summary}>{current.summary}</Text>
       {current.reason && <Text style={styles.reason}>{current.reason}</Text>}
 
+      {/* Waiting: show the buttons. Answered: show the result. */}
       {current.status === 'pending' ? (
         <View style={styles.actions}>
           <Pressable style={[styles.btn, styles.approve]} onPress={() => resolve('approve')} disabled={!!busy}>
@@ -58,6 +64,7 @@ export function SuggestionCard({ suggestion, onResolved }: Props) {
   );
 }
 
+// Styles: colours, sizes and spaces of this file.
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#EEF2FF',
