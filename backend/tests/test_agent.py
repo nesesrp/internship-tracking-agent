@@ -152,7 +152,7 @@ def test_propose_new_application(client, auth_headers, use_llm):
             ]
         )
     )
-    s = chat(client, auth_headers, "Bugün Ege Bilişim'e başvurdum").json()["suggestions"][0]
+    s = chat(client, auth_headers, "Bugün Ege Bilişim'e backend intern olarak başvurdum").json()["suggestions"][0]
     assert s["summary"] == "Add Backend Intern at Ege Bilişim as Applied"
     assert client.get("/applications", headers=auth_headers).json() == []
 
@@ -160,6 +160,22 @@ def test_propose_new_application(client, auth_headers, use_llm):
     apps = client.get("/applications", headers=auth_headers).json()
     assert apps[0]["company"] == "Ege Bilişim"
     assert apps[0]["applied_on"] == date.today().isoformat()
+
+
+def test_made_up_position_is_refused(client, auth_headers, use_llm):
+    fake = use_llm(
+        FakeLLM(
+            calls=[
+                ("propose_new_application", {"company": "Aselsan", "position": "Intern", "stage": "offer", "reason": "x"}),
+                ("propose_new_application", {"company": "Aselsan", "position": "İç Denetim Stajyeri", "stage": "offer", "reason": "x"}),
+            ]
+        )
+    )
+    r = chat(client, auth_headers, "offer tablosuna Aselsan'ı ekle, pozisyon iç denetim stajyeri")
+    assert "Ask the user" in fake.results[0]["error"]  # "Intern" was never said
+    assert "error" not in fake.results[1]  # same words as the user, different case
+    [s] = r.json()["suggestions"]
+    assert s["summary"] == "Add İç Denetim Stajyeri at Aselsan as Offer"
 
 
 def test_agent_cannot_touch_other_users_applications(client, auth_headers, use_llm):

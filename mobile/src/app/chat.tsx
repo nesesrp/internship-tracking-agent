@@ -23,10 +23,10 @@ type Item =
   | { id: string; kind: 'error'; text: string };
 
 const EXAMPLES = [
-  'Bu hafta son tarihi olan başvurularım hangileri?',
-  "Nova Yazılım'dan 21 Aralık 14:00 için mülakat daveti geldi",
-  'Bugün Ege Bilişim Backend Intern pozisyonuna başvurdum',
-  'Kaç başvurum var, hangi aşamalarda?',
+  'Which of my applications have a deadline this week?',
+  'Kuzey Teknoloji invited me to an interview on 29 December at 14:00',
+  'I applied to the Ege Bilişim Backend Intern position today',
+  'How many applications do I have, and in which stages?',
 ];
 
 const WELCOME: ChatMessage = {

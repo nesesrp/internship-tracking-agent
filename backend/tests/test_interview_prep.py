@@ -65,6 +65,14 @@ def test_generate_and_fetch_prep(client, auth_headers, use_llm):
     assert latest["id"] == prep["id"]
 
 
+def test_output_is_english_by_default(client, auth_headers, use_llm):
+    app = add(client, auth_headers, description="Wir suchen eine/n Werkstudent/in Backend.")
+    fake = use_llm(FakeLLM(GOOD))
+    prep = client.post(f"/applications/{app['id']}/interview-prep", json={}, headers=auth_headers).json()
+    assert prep["language"] == "en"
+    assert "Write everything in English" in fake.prompt
+
+
 def test_regenerate_returns_newest(client, auth_headers, use_llm):
     app = add(client, auth_headers)
     use_llm(FakeLLM(GOOD))

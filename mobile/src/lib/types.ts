@@ -9,6 +9,40 @@ export interface User {
   created_at: string;
 }
 
+export interface ProfileStats {
+  total: number;
+  by_stage: Record<Stage, number>;
+  /** % of sent applications that reached interview or offer; null if none sent yet */
+  interview_rate: number | null;
+  upcoming_interviews: number;
+}
+
+export interface Profile {
+  email: string;
+  full_name: string | null;
+  member_since: string;
+  university: string | null;
+  department: string | null;
+  graduation_year: number | null;
+  target_roles: string[];
+  preferred_locations: string[];
+  has_cv: boolean;
+  cv_updated_at: string | null;
+  stats: ProfileStats;
+}
+
+export type ProfileUpdate = Partial<
+  Pick<
+    Profile,
+    | 'full_name'
+    | 'university'
+    | 'department'
+    | 'graduation_year'
+    | 'target_roles'
+    | 'preferred_locations'
+  >
+>;
+
 export interface Application {
   id: number;
   company: string;
@@ -123,4 +157,13 @@ export interface TailoredCv {
   changes: { change: string; reason: string }[];
   warnings: string[];
   created_at: string;
+}
+
+export interface Reminder {
+  id: string;
+  application_id: number;
+  kind: 'interview' | 'deadline';
+  title: string;
+  body: string;
+  fire_at: string;
 }

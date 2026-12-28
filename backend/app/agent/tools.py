@@ -90,7 +90,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="propose_new_application",
         description="Propose adding a new application the user mentioned (e.g. 'I applied to X today'). "
-        "Not applied until the user approves.",
+        "Use only values the user gave; stage = the column they named (default applied only if they say they "
+        "applied). Ask for the position if it is missing. Not applied until the user approves.",
         parameters={
             "type": "object",
             "properties": {
@@ -147,10 +148,18 @@ def _summary(a: Application) -> dict[str, Any]:
     }
 
 
+def _norm(text: str) -> str:
+    """Lower-case for comparing what the user wrote with what the model proposes (Turkish İ/I aware)."""
+    text = text.lower().replace("\u0307", "")  # "İ".lower() leaves a combining dot
+    return " ".join(text.split())
+
+
 class AgentTools:
-    def __init__(self, db: Session, user: User):
+    def __init__(self, db: Session, user: User, user_text: str = ""):
         self.db = db
         self.user = user
+        # everything the user wrote in this conversation; proposals may only use values from it
+        self.user_text = _norm(user_text)
         self.created_suggestions: list[Suggestion] = []
 
     # dispatcher used by the LLM provider
@@ -291,6 +300,13 @@ class AgentTools:
         return self._store(SuggestionKind.update, data, reason, app)
 
     def tool_propose_new_application(self, reason: str = "", **fields):
+        # guard against made-up values: the position must come from the user, not from the model
+        position = _norm(str(fields.get("position", "")))
+        if self.user_text and position and position not in self.user_text:
+            return {
+                "error": "The user did not say this position. Ask the user which position it is, "
+                "then propose again with their exact words."
+            }
         try:
             payload = CreatePayload(**fields)
         except ValidationError as e:

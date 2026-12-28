@@ -12,6 +12,9 @@ import type {
   CvMatch,
   TailoredCv,
   InterviewPrep,
+  Profile,
+  ProfileUpdate,
+  Reminder,
   Stage,
   Suggestion,
   User,
@@ -99,6 +102,30 @@ export const api = {
     }),
 
   me: () => request<User>('/auth/me'),
+
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
+  changeEmail: (new_email: string, password: string) =>
+    request<User>('/auth/change-email', { method: 'POST', body: JSON.stringify({ new_email, password }) }),
+
+  deleteAccount: (password: string) =>
+    request<void>('/auth/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
+
+  /** pastDays > 0 also returns reminders that already went out (for the notifications screen). */
+  reminders: (tz: string, opts: { interviews: boolean; deadlines: boolean }, pastDays = 0) =>
+    request<Reminder[]>(
+      `/reminders?tz=${encodeURIComponent(tz)}&interviews=${opts.interviews}&deadlines=${opts.deadlines}&past_days=${pastDays}`,
+    ),
+
+  // ----- profile -----
+  profile: () => request<Profile>('/profile'),
+
+  updateProfile: (data: ProfileUpdate) =>
+    request<Profile>('/profile', { method: 'PATCH', body: JSON.stringify(data) }),
 
   board: () => request<Board>('/applications/board'),
 

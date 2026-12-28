@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Application Tracker",
+    "name": "InternPath",
     "slug": "internship-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -23,7 +23,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-notifications"
     ],
     "scheme": "internshiptracker",
     "experiments": {

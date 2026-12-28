@@ -42,7 +42,7 @@ export default function Login() {
         style={styles.container}
       >
         <Text style={styles.logo}>🗂️</Text>
-        <Text style={styles.title}>Application Tracker</Text>
+        <Text style={styles.title}>InternPath</Text>
         <Text style={styles.subtitle}>Keep every internship and job application in one place.</Text>
 
         <View style={styles.form}>

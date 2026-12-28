@@ -14,21 +14,34 @@ import {
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { daysUntil, formatDate } from '@/lib/format';
+import { askPermission, fetchInbox, syncReminders } from '@/lib/notifications';
 import { colors, stageInfo } from '@/lib/theme';
 import { STAGES, type Application, type Board } from '@/lib/types';
 
+let askedForNotifications = false;
+
 export default function BoardScreen() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { width } = useWindowDimensions();
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [unread, setUnread] = useState(0);
 
   const load = useCallback(async () => {
     try {
       setBoard(await api.board());
       setError(null);
+      // keep the scheduled reminders in step with the board (stages and dates may have changed)
+      if (!askedForNotifications) {
+        askedForNotifications = true;
+        await askPermission().catch(() => false);
+      }
+      syncReminders().catch(() => {}); // reminders are optional; never block the board
+      fetchInbox()
+        .then((inbox) => setUnread(inbox.unread))
+        .catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load applications');
     }
@@ -60,15 +73,21 @@ export default function BoardScreen() {
             </Pressable>
           ),
           headerRight: () => (
-            <Pressable
-              onPress={async () => {
-                await signOut();
-                router.replace('/login');
-              }}
-              hitSlop={10}
-            >
-              <Text style={styles.headerLink}>Log out</Text>
-            </Pressable>
+            <View style={styles.headerRight}>
+              <Pressable onPress={() => router.push('/notifications')} hitSlop={8} style={styles.bell}>
+                <Text style={{ fontSize: 20 }}>🔔</Text>
+                {unread > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+                  </View>
+                )}
+              </Pressable>
+              <Pressable onPress={() => router.push('/profile')} hitSlop={8} style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {(user?.full_name || user?.email || '?').trim()[0].toLocaleUpperCase('tr')}
+                </Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -151,6 +170,32 @@ function Card({ app, onPress }: { app: Application; onPress: () => void }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   headerLink: { color: colors.primary, fontWeight: '600', fontSize: 15 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  bell: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.bg,
+  },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: colors.primary, fontWeight: '800', fontSize: 14 },
   greeting: { fontSize: 15, color: colors.muted, paddingHorizontal: 16, paddingBottom: 8 },
   error: { color: colors.danger, padding: 16 },
   columns: { paddingHorizontal: 16, gap: 12 },

@@ -24,7 +24,7 @@ export default function InterviewPrepScreen() {
   const [prep, setPrep] = useState<InterviewPrep | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [language, setLanguage] = useState<'tr' | 'en'>('tr');
+  const language = 'en'; // the app is English; AI output too, whatever the posting's language
   const [error, setError] = useState<string | null>(null);
   const [practiced, setPracticed] = useState<Set<number>>(new Set());
 
@@ -33,7 +33,6 @@ export default function InterviewPrepScreen() {
       .then(([a, p]) => {
         setApp(a);
         setPrep(p);
-        if (p) setLanguage(p.language);
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load'))
       .finally(() => setLoading(false));
@@ -63,22 +62,6 @@ export default function InterviewPrepScreen() {
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!app) return <Text style={styles.error}>{error}</Text>;
 
-  const languagePicker = (
-    <View style={styles.langRow}>
-      <Text style={styles.langLabel}>Language</Text>
-      {(['tr', 'en'] as const).map((l) => (
-        <Pressable
-          key={l}
-          onPress={() => setLanguage(l)}
-          style={[styles.langChip, language === l && styles.langChipActive]}
-        >
-          <Text style={[styles.langText, language === l && { color: colors.primary }]}>
-            {l === 'tr' ? 'Türkçe' : 'English'}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -97,7 +80,6 @@ export default function InterviewPrepScreen() {
               ⚠️ This application has no posting text, so questions will be based on the position title only.
             </Text>
           )}
-          {languagePicker}
           <Button title="Prepare my interview" onPress={generate} loading={generating} />
           {generating && <Text style={styles.hint}>This can take a few seconds…</Text>}
           {error && <Text style={styles.error}>{error}</Text>}
@@ -163,7 +145,6 @@ export default function InterviewPrepScreen() {
 
           <View style={[styles.card, { gap: 12 }]}>
             <Text style={styles.hint}>Prepared {formatDateTime(prep.created_at)}</Text>
-            {languagePicker}
             <Button title="Regenerate" variant="ghost" onPress={generate} loading={generating} />
             {error && <Text style={styles.error}>{error}</Text>}
           </View>
@@ -213,18 +194,6 @@ const styles = StyleSheet.create({
   warning: { fontSize: 13, color: '#B45309', backgroundColor: '#FFFBEB', padding: 10, borderRadius: 10 },
   hint: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   error: { color: colors.danger, textAlign: 'center' },
-  langRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' },
-  langLabel: { fontSize: 13, fontWeight: '600', color: colors.muted, marginRight: 4 },
-  langChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  langChipActive: { borderColor: colors.primary, backgroundColor: '#EEF2FF' },
-  langText: { fontSize: 13, fontWeight: '600', color: colors.muted },
   card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, gap: 8 },
   position: { fontSize: 18, fontWeight: '800', color: colors.text },
   summary: { fontSize: 15, color: colors.text, lineHeight: 21 },

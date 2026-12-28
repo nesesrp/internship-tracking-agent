@@ -1,7 +1,7 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from app.models import EventType, Stage, SuggestionKind, SuggestionStatus
 
@@ -25,6 +25,68 @@ class UserOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class EmailChange(BaseModel):
+    new_email: EmailStr
+    password: str
+
+
+class AccountDelete(BaseModel):
+    password: str
+
+
+# ---------- profile ----------
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class ProfileUpdate(BaseModel):
+    """Only the fields sent are changed."""
+
+    full_name: str | None = Field(default=None, max_length=255)
+    university: str | None = Field(default=None, max_length=255)
+    department: str | None = Field(default=None, max_length=255)
+    graduation_year: int | None = Field(default=None, ge=1990, le=2100)
+    target_roles: list[ShortText] | None = Field(default=None, max_length=10)
+    preferred_locations: list[ShortText] | None = Field(default=None, max_length=10)
+
+
+class ProfileStats(BaseModel):
+    total: int
+    by_stage: dict[Stage, int]
+    interview_rate: int | None  # % of sent applications that reached interview or offer
+    upcoming_interviews: int
+
+
+class ProfileOut(BaseModel):
+    email: EmailStr
+    full_name: str | None
+    member_since: datetime
+    university: str | None
+    department: str | None
+    graduation_year: int | None
+    target_roles: list[str]
+    preferred_locations: list[str]
+    has_cv: bool
+    cv_updated_at: datetime | None
+    stats: ProfileStats
+
+
+# ---------- reminders ----------
+class ReminderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    application_id: int
+    kind: Literal["interview", "deadline"]
+    title: str
+    body: str
+    fire_at: datetime
 
 
 # ---------- applications ----------
@@ -114,7 +176,7 @@ class ChatResponse(BaseModel):
 
 # ---------- interview prep ----------
 class InterviewPrepRequest(BaseModel):
-    language: Literal["tr", "en"] = "tr"
+    language: Literal["tr", "en"] = "en"
 
 
 class InterviewQuestion(BaseModel):
@@ -153,7 +215,7 @@ class CvOut(BaseModel):
 
 
 class LanguageRequest(BaseModel):
-    language: Literal["tr", "en"] = "tr"
+    language: Literal["tr", "en"] = "en"
 
 
 class Requirement(BaseModel):

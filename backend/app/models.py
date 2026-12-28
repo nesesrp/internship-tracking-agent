@@ -48,6 +48,23 @@ class User(Base):
     applications: Mapped[list["Application"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    profile: Mapped["Profile | None"] = relationship(cascade="all, delete-orphan", uselist=False)
+
+class Profile(Base):
+    """Extra details about the user. Kept in its own table so the users table stays unchanged."""
+
+    __tablename__ = "profiles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    university: Mapped[str | None] = mapped_column(String(255))
+    department: Mapped[str | None] = mapped_column(String(255))
+    graduation_year: Mapped[int | None]
+    target_roles: Mapped[list] = mapped_column(JSON, default=list)  # e.g. ["Backend Intern"]
+    preferred_locations: Mapped[list] = mapped_column(JSON, default=list)  # e.g. ["İstanbul", "Remote"]
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
 
 class Application(Base):

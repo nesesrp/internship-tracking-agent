@@ -8,7 +8,6 @@ import { shareTailoredCv, tailoredCvText } from '@/lib/cvPdf';
 import { colors } from '@/lib/theme';
 import type { Application, Cv, CvMatch, TailoredCv } from '@/lib/types';
 
-type Lang = 'tr' | 'en';
 
 export default function CvMatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,7 +18,7 @@ export default function CvMatchScreen() {
   const [match, setMatch] = useState<CvMatch | null>(null);
   const [tailored, setTailored] = useState<TailoredCv | null>(null);
   const [tab, setTab] = useState<'match' | 'tailored'>('match');
-  const [language, setLanguage] = useState<Lang>('tr');
+  const language = 'en'; // the app is English; AI output too, whatever the posting's language
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,18 +72,6 @@ export default function CvMatchScreen() {
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
   if (!app) return <Text style={styles.error}>{error}</Text>;
 
-  const languagePicker = (
-    <View style={styles.langRow}>
-      <Text style={styles.langLabel}>Language</Text>
-      {(['tr', 'en'] as const).map((l) => (
-        <Pressable key={l} onPress={() => setLanguage(l)} style={[styles.chip, language === l && styles.chipActive]}>
-          <Text style={[styles.chipText, language === l && { color: colors.primary }]}>
-            {l === 'tr' ? 'Türkçe' : 'English'}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -140,7 +127,6 @@ export default function CvMatchScreen() {
           )}
 
           <View style={[styles.card, { gap: 12 }]}>
-            {languagePicker}
             {tab === 'match' ? (
               <Button title={match ? 'Check again' : 'Check my match'} onPress={() => run('match')} loading={busy} variant={match ? 'ghost' : 'primary'} />
             ) : (
@@ -356,11 +342,6 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: colors.card },
   tabText: { fontWeight: '600', color: colors.muted },
   tabTextActive: { color: colors.text },
-  langRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' },
-  langLabel: { fontSize: 13, fontWeight: '600', color: colors.muted, marginRight: 4 },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
-  chipActive: { borderColor: colors.primary, backgroundColor: '#EEF2FF' },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
   scoreCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   scoreCircle: { width: 84, height: 84, borderRadius: 42, borderWidth: 6, alignItems: 'center', justifyContent: 'center' },
   score: { fontSize: 26, fontWeight: '800' },

@@ -92,7 +92,7 @@ export default function AddApplication() {
           label="Job posting text"
           value={description}
           onChangeText={setDescription}
-          placeholder="Paste the posting here. Soon the agent will extract and translate the details for you."
+          placeholder="Paste the posting text here."
           multiline
           style={{ minHeight: 120, textAlignVertical: 'top' }}
         />

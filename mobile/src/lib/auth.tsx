@@ -1,10 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { api, ApiError, setAuthToken } from './api';
 import type { User } from './types';
 
 const TOKEN_KEY = 'auth_token';
+
+/**
+ * Temporary, for development: skip the login screen and open the app as the demo user.
+ * Set to false to bring back login, sign up and log out.
+ */
+export const SKIP_LOGIN = true;
+const DEMO_USER = { email: 'demo@example.com', password: 'demo1234' };
 
 interface AuthState {
   user: User | null;
@@ -12,6 +21,8 @@ interface AuthState {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName?: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Re-reads the user after the profile changes (name, AI language). */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -24,6 +35,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
+        if (SKIP_LOGIN) {
+          const { access_token } = await api.login(DEMO_USER.email, DEMO_USER.password);
+          setAuthToken(access_token);
+          setUser(await api.me());
+          return;
+        }
         const token = await AsyncStorage.getItem(TOKEN_KEY);
         if (token) {
           setAuthToken(token);
@@ -51,13 +68,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // don't keep reminding about the previous user's applications
+    if (Platform.OS !== 'web') await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
     setAuthToken(null);
     await AsyncStorage.removeItem(TOKEN_KEY);
     setUser(null);
   }
 
+  async function refreshUser() {
+    setUser(await api.me());
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
